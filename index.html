@@ -1996,6 +1996,7 @@ ACT.sheetCloseBiz=function(el){
 ACT.hire=function(el){
   var b=findOp(el.getAttribute('data-bid')); if(!b) return;
   var eco=bizEcon(b); if(!eco) return;
+  if(num(eco.staffWage)<=0) return toast('무인 운영 업종이라 직원을 두지 않습니다','info');
   if(num(b.staff)>=opStaffMax(b)) return toast('인력 정원입니다 ('+opStaffMax(b)+'명)','bad');
   b.staff=num(b.staff)+1;
   news((b.name||'사업장')+' 직원 채용 — 월 급여 '+short(eco.staffWage)+' + 4대보험','info');
@@ -5132,6 +5133,7 @@ function hasCmo(b){ return !!(((b||{}).execs)||{}).cmo; }
 /* 지점이 늘면 정원도 는다 */
 function opStaffMax(b){
   var eco=bizEcon(b); if(!eco) return 0;
+  if(num(eco.staffWage)<=0) return 0;   /* 무인 매장 등 */
   return Math.max(num(eco.staffMax),Math.round(num(eco.staffMax)*branchNeedMult(branchN(b))));
 }
 function deltaTxt(cur,next){
@@ -5230,7 +5232,8 @@ function pnlHtml(p,b){
   if(p.fee>0) h+=psRow('플랫폼·본사 수수료 ('+Math.round(num(p.eco.fee)*100)+'%)','-'+comma(p.fee),'ded');
   h+=psRow('임대료 ('+(p.n>1?p.n+'개점':'1개점')+')','-'+comma(p.rent),'ded');
   h+=psRow('공과금·운영비','-'+comma(p.util),'ded');
-  h+=psRow('직원 인건비 ('+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명)','-'+comma(p.pay),'ded');
+  if(num(p.eco.staffWage)>0) h+=psRow('직원 인건비 ('+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명)','-'+comma(p.pay),'ded');
+  else h+=psRow('직원 인건비 (무인 운영)','0','ded');
   if(p.retire>0) h+=psRow('퇴직급여 충당','-'+comma(p.retire),'ded');
   if(p.execPay>0) h+=psRow('임원 연봉 ('+execList(b).length+'명)','-'+comma(p.execPay),'ded');
   h+=psRow('세금 ('+p.taxMode.name+' · 월할 '+Math.round(p.taxRate*1000)/10+'%)','-'+comma(p.tax),'ded');
@@ -5271,10 +5274,10 @@ function bizDiagnoseHtml(b,p){
   var out=[], eco=p.eco, ex=b.execs||{};
   var rev=Math.max(1,p.revenue);
   /* 인력 */
-  if(p.staff<Math.ceil(p.need)){
+  if(num(eco.staffWage)>0&&p.staff<Math.ceil(p.need)){
     var add=Math.ceil(p.need)-p.staff;
     out.push(['warn','🧑‍🍳 인력 부족 — 직원 '+p.staff+'명 / 필요 '+Math.ceil(p.need)+'명. 매출 상한이 '+Math.round(p.cap*100)+'%로 막혀 있습니다. '+add+'명 채용 권장']);
-  } else if(p.staff>p.need*num(eco.capMax,1.4)+0.5){
+  } else if(num(eco.staffWage)>0&&p.staff>p.need*num(eco.capMax,1.4)+0.5){
     out.push(['warn','✂️ 과잉 인력 — 매출 상한(×'+num(eco.capMax,1.4)+')에 이미 도달. 더 뽑아도 매출은 그대로, 인건비만 늘어납니다']);
   }
   if((p.pay+p.retire)/rev>0.42) out.push(['bad','💸 인건비가 매출의 '+Math.round((p.pay+p.retire)/rev*100)+'% — 이 업종 적정선(35%)을 넘습니다']);
@@ -5322,11 +5325,15 @@ function bizActionItems(b,p){
     h+=opRow('📢 홍보 (1회)','80만 · 이번 달 매출 +12% ('+deltaTxt(p.gross,pb.gross)+') → 월 순익 '+signedWon(pb.net-p.net),'boostBiz',bid,cash>=800000?'홍보':'자금 부족');
   }
   /* 직원 */
-  var ph=bizPnLPatch(b,{staff:p.staff+1});
-  h+=opRow('🧑‍🍳 직원 채용','현재 '+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명 · 월 급여 '+short(eco.staffWage)+' → 월 순익 '+signedWon(ph.net-p.net),'hire',bid,p.staff>=opStaffMax(b)?'정원':'채용');
-  if(p.staff>0){
-    var pf=bizPnLPatch(b,{staff:p.staff-1});
-    h+=opRow('✂️ 직원 정리','퇴직금 '+short(Math.round(num(eco.staffWage)*2))+' → 월 순익 '+signedWon(pf.net-p.net),'fire',bid,'정리');
+  if(num(eco.staffWage)<=0){
+    h+='<div class="item"><div class="body"><div class="t">🧊 무인 운영</div><div class="d">직원 없이 돌아가는 업종입니다 — 인건비 0 · 대신 매출 상한(×'+num(eco.capMax,1.4)+')이 낮습니다</div></div><div class="r"><span class="tag">인건비 0</span></div></div>';
+  } else {
+    var ph=bizPnLPatch(b,{staff:p.staff+1});
+    h+=opRow('🧑‍🍳 직원 채용','현재 '+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명 · 월 급여 '+short(eco.staffWage)+' → 월 순익 '+signedWon(ph.net-p.net),'hire',bid,p.staff>=opStaffMax(b)?'정원':'채용');
+    if(p.staff>0){
+      var pf=bizPnLPatch(b,{staff:p.staff-1});
+      h+=opRow('✂️ 직원 정리','퇴직금 '+short(Math.round(num(eco.staffWage)*2))+' → 월 순익 '+signedWon(pf.net-p.net),'fire',bid,'정리');
+    }
   }
   /* 지점 */
   if(p.n<BRANCH_MAX){
@@ -5452,8 +5459,8 @@ function openOpSheet(b,isFam){
   h+='<p class="lead">'+(isFam?'승계받은 가업 — 매달 자동 운영됩니다. ':'')+esc(eco.note||'')+'</p>';
   h+='<div class="stats">'+
      '<div class="stat"><div class="k">월 순익</div><div class="v" style="color:'+(p.net>=0?'var(--pos)':'var(--neg)')+'">'+(p.net>=0?'+':'')+short(p.net)+'</div></div>'+
-     '<div class="stat"><div class="k">별점</div><div class="v">'+p.rating.toFixed(1)+'</div></div>'+
-     '<div class="stat"><div class="k">매장 상태</div><div class="v">'+Math.round(p.hp)+'%</div></div>'+
+     '<div class="stat"><div class="k">별점</div><div class="v" style="color:'+(p.rating<4.0?'var(--neg)':'')+'">'+p.rating.toFixed(1)+'</div></div>'+
+     '<div class="stat"><div class="k">매장 상태</div><div class="v" style="color:'+(p.hp<75?'var(--neg)':'')+'">'+Math.round(p.hp)+'%</div></div>'+
      '</div>';
   h+=pnlHtml(p,b);
   h+=costMixHtml(p);
@@ -5542,7 +5549,7 @@ ACT.boostBiz=function(el){
 };
 /* 사업장 운영 — 모든 사업장 상태 회복 */
 ACT.runBiz=function(){
-  if(!S.biz.length) return toast('사업장이 없습니다','bad');
+  if(!S.biz.length&&!S.famBiz) return toast('사업장이 없습니다','bad');
   if(healBlock()) return;
   if(!useAP(1)) return;
   var n=0;
@@ -5692,7 +5699,7 @@ ACT.sheetMA=function(el){
     h+=infoRow('현재 가치',wonShort(owned.value),'pos');
     h+=infoRow('월 배당',wonShort(owned.div)+'/월','pos');
     h+='<div class="note good" style="margin-top:8px"><span class="ic">🏢</span><div>계열사 배당은 매달 자동으로 들어오고 가치는 재계 순위에 잡힙니다.</div></div>';
-    h+='<button class="btn danger full" data-act="sellSub" data-i="'+i+'" style="margin-top:10px">계열사 매각 (+'+wonShort(Math.round(num(owned.value)*0.98))+')</button>';
+    h+='<button class="btn danger full" data-act="sellSub" data-i="'+i+'" style="margin-top:10px">계열사 매각 (+'+wonShort(Math.round(num(owned.value)*0.9))+' · 10% 손실)</button>';
   } else {
     h+=infoRow('인수가 (지배지분 50%)',wonShort(price),num(S.cash)>=price?'pos':'neg');
     h+=infoRow('예상 월 배당',wonShort(div)+'/월','pos');
@@ -5730,14 +5737,14 @@ ACT.acquire=function(el){
   S.cash-=price;
   var div=Math.round(num(c.cap)*0.003*(spy&&spy.good?1.5:1));
   S.subs=S.subs||[];
-  S.subs.push({i:i,name:c.name,sector:c.sector,cap:num(c.cap),value:Math.round(num(c.cap)*0.55),buy:price,div:div,day:S.day});
+  S.subs.push({i:i,name:c.name,sector:c.sector,cap:num(c.cap),value:price,buy:price,div:div,day:S.day});
   news(c.name+' 인수 완료 — '+wonShort(price)+'원 · 월 배당 '+short(div)+'원 · 재계 순위 '+(myCorpRank()||'-')+'위','good');
   save(true); render(); ACT.sheetMA(el);
 };
 ACT.sellSub=function(el){
   var i=Number(el.getAttribute('data-i')), sub=hasSub(i);
   if(!sub) return toast('계열사가 아닙니다','info');
-  var back=Math.round(num(sub.value)*0.98);
+  var back=Math.round(num(sub.value)*0.9);
   S.cash+=back;
   S.subs=(S.subs||[]).filter(function(x){ return String(x.i)!==String(i); });
   news(sub.name+' 계열사 매각 +'+short(back)+'원','info');
