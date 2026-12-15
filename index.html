@@ -455,8 +455,8 @@ main{flex:1 1 auto;padding:0 14px calc(168px + env(safe-area-inset-bottom));min-
    리얼 인생 타이쿤 v1.0 REAL — core utilities
    ========================================================================= */
 'use strict';
-var APP_VER='v1.2 REAL';
-var SAVE_VERSION=2;
+var APP_VER='v1.3 REAL';
+var SAVE_VERSION=3;
 var KEY_AUTO='rlt_save_auto', KEY_SLOT='rlt_slot_', KEY_UI='rlt_ui', KEY_MP='rlt_mp_room', KEY_META='rlt_meta';
 var START_Y=2026, START_M=3, START_D=2;   /* 2026-03-02 (월) 고1 입학 */
 var DAY_MS=86400000;
@@ -881,16 +881,8 @@ var TAX_CAL=[
 function taxDue(m){
   var t=0, items=[];
   if(!S.job){ var hi=150000; t+=hi; items.push({k:'건강보험료 (지역)',v:hi}); }
-  if(m===1||m===7){
-    var vat=0;
-    S.biz.forEach(function(b){ if(b.sold) return; var bt=bizType(b.type); if(bt) vat+=Math.round(num(bt.margin)*0.05*6); });
-    if(vat>0){ t+=vat; items.push({k:'부가세 (6개월분)',v:vat}); }
-  }
-  if(m===5){
-    var inc=0;
-    S.biz.forEach(function(b){ if(!b.sold) inc+=Math.max(0,bizProfit(b))*12*0.15; });
-    if(inc>0){ inc=Math.round(inc); t+=inc; items.push({k:'종합소득세',v:inc}); }
-  }
+  /* 사업 세금(부가세·종합소득세)은 v1.3부터 사업장 손익계산서에 월할로 포함되어
+     매달 사업 순익에서 차감된다 — 여기서 또 때지 않는다. */
   if(m===7||m===9){
     var pt=0;
     S.props.forEach(function(p){ var ptd=propType(p.type); if(ptd) pt+=Math.round(num(p.value)*(m===7?0.0018:0.0010)); });
@@ -946,6 +938,149 @@ function matchFailReason(g){
   if((S.car?carRank(S.car.id):0)<g.needCar) return '차가 '+g.name+' 기준(보유 차량 '+g.needCar+'단계)에 못 미칩니다';
   if(homeRank(S.home.id)<g.needHome) return '사는 집이 '+g.name+' 기준에 못 미칩니다';
   return '스펙이 아직 '+g.name+' 수준이 아닙니다';
+}
+
+/* =========================================================================
+   DATA 3 — v1.3 REAL · 사업 대확장(지점·임원·R&D) / IPO / 세무 전략 / M&A
+   ========================================================================= */
+
+/* ---------------- 원가율 (매출 대비 재료·상품 원가) ---------------- */
+var BIZ_COGS={phone:0.80,cafe:0.35,chicken:0.38,cvs:0.72,gym:0.20,bakery:0.32,
+  pc:0.25,unman:0.65,shop:0.55,it:0.15,clinic:0.25,lawfirm:0.12};
+function bizCogs(eco){
+  if(!eco) return 0.4;
+  if(eco.cogs!=null) return clamp(num(eco.cogs),0.05,0.95);
+  return clamp(num(BIZ_COGS[eco.id],0.4),0.05,0.95);
+}
+
+/* ---------------- 핵심 임원 ---------------- */
+var EXECS=[
+  {id:'manager', name:'점장', icon:'🧑‍💼', salary:3800000, months:3,
+   eff:'자동 운영 효율 +12% · 별점 하락 방어 · 매장 상태 관리',
+   note:'매장을 직접 서지 않아도 상태가 덜 떨어지고 별점이 버팁니다.'},
+  {id:'cmo', name:'마케팅팀장', icon:'📣', salary:3600000, months:3,
+   eff:'매출 +18% · 매달 자동 홍보 효과',
+   note:'매달 알아서 홍보를 돌려 매출 보정(부스트)을 유지합니다.'},
+  {id:'cfo', name:'CFO (재무이사)', icon:'🧾', salary:4200000, months:3,
+   eff:'세금 −15% · 의료·법무·세무 리스크 50% 감소',
+   note:'세무 전략의 절세 효과를 키우고 조사·사고 위험을 절반으로 줄입니다.'}
+];
+function execDef(id){ for(var i=0;i<EXECS.length;i++) if(EXECS[i].id===id) return EXECS[i]; return null; }
+function execSalary(id){ var d=execDef(id); return d?num(d.salary):0; }
+function execSignCost(id){ var d=execDef(id); return d?num(d.salary)*num(d.months):0; }
+function execList(b){
+  var ex=(b&&b.execs)||{}, out=[];
+  EXECS.forEach(function(d){ if(ex[d.id]) out.push(d); });
+  return out;
+}
+function execPayroll(b){
+  var t=0; execList(b).forEach(function(d){ t+=num(d.salary); });
+  return t;
+}
+
+/* ---------------- 지점 · 가맹 확장 (1~10호점) ---------------- */
+var BRANCH_MAX=10;
+function branchN(b){ return clamp(Math.floor(num(b.branches,1)),1,BRANCH_MAX); }
+function branchRevMult(n){ return Math.pow(clamp(n,1,BRANCH_MAX),1.05); }   /* 매출은 늘지만 체감 */
+function branchRentMult(n){ return 1+0.80*(clamp(n,1,BRANCH_MAX)-1); }     /* 본사 일괄 계약 */
+function branchUtilMult(n){ return 1+0.75*(clamp(n,1,BRANCH_MAX)-1); }
+function branchNeedMult(n){ return 1+0.85*(clamp(n,1,BRANCH_MAX)-1); }     /* 필요 인력 */
+function bizBranchCost(eco,n){    /* n = 새로 여는 호점 (2~10) */
+  var base=bizUnitNeed(eco);
+  return Math.max(1000000,Math.round(base*0.45*Math.pow(1.16,n-2)/100000)*100000);
+}
+
+/* ---------------- R&D (Lv.1~5) ---------------- */
+var RND_MAX=5;
+function rndMarginBonus(lv){ return 0.08*clamp(num(lv),0,RND_MAX); }        /* 레벨당 마진 +8% */
+function bizRndCost(eco,lv){      /* lv = 새로 오르는 레벨 (1~5) */
+  var base=bizUnitNeed(eco);
+  return Math.max(1000000,Math.round(base*0.10*Math.pow(1.5,clamp(lv,1,RND_MAX)-1)/100000)*100000);
+}
+
+/* ---------------- 세무 전략 ---------------- */
+var TAX_MODES=[
+  {id:'honest', name:'성실신고', icon:'🧾', rate:1.00, audit:0,
+   desc:'세금 100% 납부 · 세무조사 위험 없음'},
+  {id:'save', name:'절세', icon:'📋', rate:0.88, audit:0.012,
+   desc:'세금 −12% · 세무조사 위험 1.2%/월'},
+  {id:'aggressive', name:'공격적 절세', icon:'🔥', rate:0.65, audit:0.07,
+   desc:'세금 −35% · 세무조사 위험 7%/월 · 적발 시 추징금+가산세'}
+];
+function taxModeDef(b){
+  var id=(b&&b.taxMode)||'honest';
+  for(var i=0;i<TAX_MODES.length;i++) if(TAX_MODES[i].id===id) return TAX_MODES[i];
+  return TAX_MODES[0];
+}
+function bizBaseTaxRate(){ return 0.15; }                 /* 사업소득 월할 추정 세율 */
+function bizTaxRate(b){
+  var r=bizBaseTaxRate()*num(taxModeDef(b).rate);
+  if(((b&&b.execs)||{}).cfo) r*=0.85;
+  return r;
+}
+
+/* ---------------- IPO (코스닥 상장) ---------------- */
+var IPO_MIN_VAL=1000000000;      /* 기업가치 10억 */
+var IPO_MIN_BRANCH=3;
+var IPO_MIN_SPEC=45;
+var IPO_MIN_NET=30;
+var IPO_PREMIUM=1.6;
+function ipoRaiseRate(){ return rnd(0.25,0.35); }
+
+/* ---------------- 가업 경제 구조 (승계 시 마진 자동 산출) ---------------- */
+var FAM_ECON={
+  fshop:{ rent:700000, util:380000, staffWage:2100000, needStaff:2, staffMax:6,
+    fee:0.01, capMax:1.35, cogs:0.68,
+    dep:150000000, key:100000000, fit:100000000, stock:50000000 },
+  ffactory:{ rent:2600000, util:1900000, staffWage:3100000, needStaff:6, staffMax:24,
+    fee:0.01, capMax:1.50, cogs:0.62,
+    dep:500000000, key:250000000, fit:350000000, stock:150000000 },
+  fgroup:{ rent:14000000, util:11000000, staffWage:4300000, needStaff:26, staffMax:150,
+    fee:0.01, capMax:1.80, cogs:0.58,
+    dep:6000000000, key:2000000000, fit:3000000000, stock:1500000000 }
+};
+/* 기준 순익(profit)이 나오도록 마진을 역산한 가업 경제 객체 */
+function famEcon(defId,profit){
+  var base=FAM_ECON[defId]||FAM_ECON.fshop; if(!base) return null;
+  var o={}; for(var k in base) o[k]=base[k];
+  o.id=defId; o.name='가업';
+  var taxRate=bizBaseTaxRate();
+  var staff=Math.max(0,num(o.needStaff)-1);
+  var pay=staff*num(o.staffWage)*1.14, retire=pay/12;
+  var costs=num(o.rent)+num(o.util)+pay+retire;
+  var gross=(num(profit)/(1-taxRate)+costs)/(1-num(o.fee));
+  o.margin=Math.max(100000,Math.round(gross/10000)*10000);
+  return o;
+}
+
+/* ---------------- M&A · 첩보 ---------------- */
+var SUBS_MAX=8;
+function acqBasePrice(c){ return Math.round(num(c.cap)*0.5); }         /* 지배지분 50% 프리미엄 반영 */
+function spyCost(c){ return Math.min(50000000,Math.max(1000000,Math.round(num(c.cap)*0.002/100000)*100000)); }
+var SPY_WEAK=[
+  '노후 설비로 생산성이 떨어집니다',
+  '핵심 인력 2명이 이직을 준비하고 있습니다',
+  '주력 제품 특허가 3년 뒤 만료됩니다',
+  '본사 임대차 계약이 곧 끝나 재계약 비용이 큽니다',
+  '협력사 외상 매입금이 3개월째 밀려 있습니다',
+  '온라인 전환에 실패해 오프라인 매출이 줄고 있습니다'
+];
+var SPY_GOOD=[
+  '신제품 공급 계약이 다음 달 체결됩니다',
+  '지역 독점 판권을 확보했습니다',
+  '경쟁사가 철수해 반사이익이 예상됩니다',
+  '대기업 납품 테스트를 통과했습니다'
+];
+function spyNote(){
+  return {weak:pick(SPY_WEAK), good:chance(0.45)?pick(SPY_GOOD):null};
+}
+function subsValue(){ return Math.round(sum(S.subs||[],function(x){ return num(x.value); })); }
+function subDividendMonthly(){
+  return Math.round(sum(S.subs||[],function(x){ return num(x.div); }));
+}
+function hasSub(i){
+  var f=null; (S.subs||[]).forEach(function(x){ if(String(x.i)===String(i)) f=x; });
+  return f;
 }
 
 /* =========================================================================
@@ -1029,6 +1164,26 @@ function migrate(o){
   if(s.family.divorceDay===undefined) s.family.divorceDay=null;
   if(s.family.spouse&&s.family.spouse.love===undefined) s.family.spouse.love=60;
   s.biz=s.biz||[]; s.props=s.props||[]; s.loans=s.loans||[]; s.deposits=s.deposits||[];
+  /* v1.3 — 지점·임원·R&D·세무 전략·IPO 상태 보정 */
+  s.biz.forEach(function(b){
+    b.branches=clamp(Math.floor(num(b.branches,1)),1,BRANCH_MAX);
+    b.execs=b.execs||{};
+    b.rnd=clamp(num(b.rnd,0),0,RND_MAX);
+    if(!b.taxMode) b.taxMode='honest';
+    if(b.ipo===undefined) b.ipo=null;
+  });
+  s.subs=s.subs||[]; s.spy=s.spy||{};
+  if(s.famBiz){
+    if(!s.famBiz.econ) s.famBiz.econ=famEcon(s.famBiz.id,num(s.famBiz.profit,2000000));
+    s.famBiz.branches=clamp(Math.floor(num(s.famBiz.branches,1)),1,BRANCH_MAX);
+    s.famBiz.execs=s.famBiz.execs||{};
+    s.famBiz.rnd=clamp(num(s.famBiz.rnd,0),0,RND_MAX);
+    if(!s.famBiz.taxMode) s.famBiz.taxMode='honest';
+    if(s.famBiz.staff==null) s.famBiz.staff=Math.max(0,num(s.famBiz.econ&&s.famBiz.econ.needStaff,2)-1);
+    if(!s.famBiz.hp) s.famBiz.hp=100;
+    if(!s.famBiz.rating) s.famBiz.rating=4.3;
+    if(!s.famBiz.baseProfit) s.famBiz.baseProfit=num(s.famBiz.profit,2000000);
+  }
   s.holdings=s.holdings||{}; s.coins=s.coins||{};
   s.corps=s.corps||{}; s.chat=s.chat||{};
   if(s.flags&&s.flags.msgDay&&typeof s.flags.msgDay!=='object') s.flags.msgDay={};
@@ -1066,8 +1221,24 @@ function stockValue(){ var t=0; for(var c in S.holdings){ var h=S.holdings[c]; i
 function coinValue(){ var t=0; for(var c in S.coins){ var h=S.coins[c]; if(!h||!h.q) continue; t+=num(h.q)*cpx(c); } return Math.round(t); }
 function depositValue(){ return Math.round(sum(S.deposits,function(d){ return num(d.bal); })); }
 function propValue(){ return Math.round(sum(S.props,function(p){ return num(p.value); })); }
-function bizValue(){ var t=0; S.biz.forEach(function(b){ if(b.sold) return; var bt=bizType(b.type); if(!bt) return;
-  t+=num(bt.dep)+num(bt.key)*0.5+num(bt.fit)*0.35+num(bt.stock)*0.6; }); return Math.round(t); }
+/* 사업체 단위 자산가치 — 지점·R&D·상장 프리미엄 반영 */
+function bizUnitNeed(eco){ return num(eco.dep)+num(eco.key)+num(eco.fit)+num(eco.stock); }
+function bizUnitAsset(eco){ return num(eco.dep)+num(eco.key)*0.5+num(eco.fit)*0.35+num(eco.stock)*0.6; }
+function bizEcon(b){ if(!b) return null; if(b.econ) return b.econ; return bizType(b.type); }
+function bizAssetValue(b){
+  if(!b||b.sold) return 0;
+  var eco=bizEcon(b); if(!eco) return 0;
+  var n=branchN(b), rnd=clamp(num(b.rnd,0),0,RND_MAX);
+  return Math.round(bizUnitAsset(eco)*Math.pow(n,0.95)*(1+0.06*rnd)*(b.ipo?IPO_PREMIUM:1));
+}
+function bizValue(){ var t=0; S.biz.forEach(function(b){ if(b.sold) return; t+=bizValuePer(b); }); return Math.round(t); }
+/* 이익 기반 기업가치 — 비상장 PER 10배, 상장 시 16배(=1.6배 프리미엄) */
+function bizEarnValue(b){
+  var p=bizPnL(b,false); if(!p) return 0;
+  var per=10*(b.ipo?IPO_PREMIUM:1);
+  return Math.round(Math.max(0,p.net)*12*per);
+}
+function bizValuePer(b){ return Math.max(bizAssetValue(b),bizEarnValue(b)); }
 function carValue(){ return S.car? Math.round(num(S.car.price)*0.68):0; }
 function homeValue(){ return S.home.type==='own'? num(S.home.value) : num(S.home.dep); }
 function debtTotal(){ return Math.round(sum(S.loans,function(l){ return num(l.bal); })); }
@@ -1110,21 +1281,54 @@ function dividendMonthly(){
   return Math.round(t);
 }
 function interestMonthly(){ var t=0; S.deposits.forEach(function(d){ t+=Math.round(num(d.bal)*num(d.rate)/12); }); return t; }
-function bizProfit(b,actual){
-  var bt=bizType(b.type); if(!bt||b.sold) return 0;
-  var m=calOf(S.day).m, season=seasonOf(bt.id,m);
-  var capMax=num(bt.capMax,1.4);
-  var cap=Math.min(capMax,(1+num(b.staff))/Math.max(1,num(bt.needStaff)));
-  var varf=actual?rnd(-0.2,0.2):0;
+/* ---------------- 사업 손익계산서 (v1.3) ----------------
+   지점·임원·R&D·홍보·세무 전략을 모두 반영한 월 손익을 한 번에 계산한다.
+   반환값의 각 항목이 그대로 sheetBiz 의 손익계산서 줄이 된다. */
+function bizPnL(b,actual){
+  var eco=bizEcon(b); if(!eco||b.sold) return null;
+  var n=branchN(b), m=calOf(S.day).m, season=seasonOf(eco.id,m);
   var market=num(S.flags.recession,0)>S.day?0.82:1;
   var rating=clamp(num(b.rating,4.3),2,5)/4.3;
-  var gross=num(bt.margin)*cap*season*market*(1+varf)*num(b.hp,100)/100*rating;
-  if(b.boost) gross*=1.12;
-  var fee=gross*num(bt.fee);
-  var pay=num(b.staff)*num(bt.staffWage)*1.14;
+  var hp=clamp(num(b.hp,100),40,100)/100;
+  var capMax=num(eco.capMax,1.4);
+  var need=num(eco.needStaff,1)*branchNeedMult(n);
+  var staff=Math.max(0,num(b.staff));
+  var cap=Math.min(capMax,(1+staff)/Math.max(1,need));
+  var ex=(b.execs||{});
+  var exMult=(ex.cmo?1.18:1)*(ex.manager?1.12:1);
+  var rndLv=clamp(num(b.rnd,0),0,RND_MAX);
+  var rndMult=1+rndMarginBonus(rndLv);
+  var promo=b.boost?1.12:1;
+  var varf=actual?rnd(-0.2,0.2):0;
+  var gross=num(eco.margin)*branchRevMult(n)*cap*season*market*(1+varf)*hp*rating*exMult*rndMult*promo;
+  var cogsRate=bizCogs(eco);
+  var revenue=gross/Math.max(0.05,1-cogsRate);
+  var cogs=revenue-gross;
+  var fee=gross*num(eco.fee);
+  var rent=num(eco.rent)*branchRentMult(n);
+  var util=num(eco.util)*branchUtilMult(n);
+  var pay=staff*num(eco.staffWage)*1.14;
   var retire=pay/12;
-  var rent=num(bt.rent);
-  return Math.round(gross-fee-rent-num(bt.util)-pay-retire);
+  var execPay=execPayroll(b);
+  var pretax=gross-fee-rent-util-pay-retire-execPay;
+  var tax=Math.max(0,pretax)*bizTaxRate(b);
+  var net=pretax-tax;
+  return {eco:eco, n:n, staff:staff, need:need, cap:cap, capMax:capMax,
+    season:season, market:market, rating:clamp(num(b.rating,4.3),2,5), hp:clamp(num(b.hp,100),40,100),
+    exMult:exMult, rndMult:rndMult, promo:promo, rnd:rndLv, byBranch:branchRevMult(n),
+    revenue:Math.round(revenue), cogs:Math.round(cogs), gross:Math.round(gross),
+    fee:Math.round(fee), rent:Math.round(rent), util:Math.round(util),
+    pay:Math.round(pay), retire:Math.round(retire), execPay:Math.round(execPay),
+    pretax:Math.round(pretax), tax:Math.round(tax), net:Math.round(net),
+    taxRate:bizTaxRate(b), taxMode:taxModeDef(b)};
+}
+function bizProfit(b,actual){ var p=bizPnL(b,actual); return p?p.net:0; }
+/* 조건을 바꿔 본 손익 (홍보·지점·R&D·임원 기대효과 계산용) */
+function bizPnLPatch(b,patch){
+  var o={};
+  for(var k in b) o[k]=b[k];
+  for(var k2 in (patch||{})) o[k2]=patch[k2];
+  return bizPnL(o,false);
 }
 function seasonOf(id,m){
   if(id==='clinic') return (m===12||m===1||m===2)?1.08:0.98;
@@ -1153,7 +1357,11 @@ function flow(actual){
   var dv=dividendMonthly(); if(dv>0) inc.push({id:'div',k:'배당금 (분기)',v:dv,tag:'투자'});
   var iv=interestMonthly(); if(iv>0) inc.push({id:'int',k:'예금 이자',v:iv,tag:'투자'});
   var cdv=corpDividendMonthly(); if(cdv>0) inc.push({id:'cdv',k:'기업 지분 배당',v:cdv,tag:'투자'});
-  var fbp=famBizProfit(); if(fbp>0) inc.push({id:'fambiz',k:'가업 순익 ('+(S.famBiz?S.famBiz.name:'가업')+')',v:fbp,tag:'가업'});
+  var sdv=subDividendMonthly(); if(sdv>0) inc.push({id:'sub',k:'계열사 배당',v:sdv,tag:'M&A'});
+  var ipdv=ipoDividendMonthly(); if(ipdv>0) inc.push({id:'ipodiv',k:'상장 배당 (분기)',v:ipdv,tag:'IPO'});
+  var fbp=famBizProfit();
+  if(fbp>0) inc.push({id:'fambiz',k:'가업 순익 ('+(S.famBiz?S.famBiz.name:'가업')+')',v:fbp,tag:'가업'});
+  else if(fbp<0) out.push({id:'fambizl',k:'가업 적자',v:-fbp,tag:'가업'});
   if(S.pol&&S.pol.office) inc.push({id:'pol',k:polStep(S.pol.office).name+' 보수',v:polStep(S.pol.office).salary,tag:'정치'});
   if(S.family.married&&S.family.spouse&&S.family.spouse.income>0) inc.push({id:'sp',k:'배우자 소득',v:num(S.family.spouse.income),tag:'가족'});
   if(num(S.flags.sns)>0) inc.push({id:'sns',k:'SNS 협찬 수입',v:num(S.flags.sns),tag:'부업'});
@@ -1338,31 +1546,8 @@ function settleMonth(){
   });
   if(num(S.home.value)>0) S.home.value=Math.round(S.home.value*(1+gauss()*0.010+0.003));
 
-  /* 사업 별점·인력 */
-  S.biz.forEach(function(b){
-    if(b.sold) return;
-    var bt=bizType(b.type);
-    b.rating=clamp(num(b.rating,4.3)+(chance(0.5)?rnd(-0.15,0.15):0)+(num(b.hp)>90?0.03:-0.05),2.0,5.0);
-    b.hp=clamp(num(b.hp,100)-num(b.staff)*1.2+ (b.upgrades?1:0),40,100);
-    if(bt&&chance(0.08)){ /* 알바 무단결근 */
-      b.hp=clamp(num(b.hp)-6,40,100);
-      news(b.name+': 알바생 무단결근 — 매출 타격','bad');
-    }
-    if(bt&&chance(0.06)){ news(b.name+': 진상 손님 컴플레인, 리뷰 별점 하락','warn'); b.rating=clamp(num(b.rating)-0.2,2,5); }
-    b.boost=0;
-  });
-
-  /* 전문직 사고 리스크 (개의원·로펌) */
-  S.biz.forEach(function(b){
-    if(b.sold) return;
-    var bt=bizType(b.type); if(!bt||!bt.prof) return;
-    if(!chance(0.05)) return;
-    var loss=rint(8000000,35000000);
-    S.cash-=loss;
-    b.rating=clamp(num(b.rating,4.3)-0.25,2,5);
-    b.hp=clamp(num(b.hp,100)-8,40,100);
-    news((bt.id==='clinic'?'의료사고 합의금':'수임 사고 배상·과태료')+' '+short(loss)+'원 — 별점·신뢰도 하락','bad');
-  });
+  /* 사업 별점·인력·임원·R&D·세무조사·IPO 주가 (v1.3) */
+  bizMonthlyTick();
 
   /* 신용 */
   if(S.cash>=0){ S.credit=clamp(num(S.credit)+1,300,1000); S.arrears=0; }
@@ -1385,10 +1570,10 @@ function settleMonth(){
     S.job.years=num(S.job.years)+1/12;
     jobEvalMonth();
   }
-  /* 가업 시세·순익 변동 */
+  /* 가업 시세 변동 (지점·R&D 반영 가치는 famBizValue 에서 계산) */
   if(S.famBiz){
     S.famBiz.value=Math.max(0,Math.round(num(S.famBiz.value)*(1+gauss()*0.008+0.002)));
-    S.famBiz.profit=Math.max(0,Math.round(num(S.famBiz.profit)*(1+gauss()*0.03+0.001)));
+    S.famBiz.profit=Math.round(bizProfit(S.famBiz));
   }
   /* 현직 정치인 — 재임 중 인지도 상승 */
   if(S.pol&&S.pol.office) S.spec.rep=clamp(num(S.spec.rep)+1,0,100);
@@ -1764,7 +1949,8 @@ ACT.openBiz=function(el){
   if(loan>0) S.loans.push({id:uid('l'),kind:'biz',name:bt.name+' 사업자대출',bal:loan,rate:6.8,months:60,day:S.day});
   S.cash-=need-loan;
   S.biz.push({id:uid('b'),type:id,name:bt.name,day:S.day,staff:bizStartStaff(bt),hp:100,
-    rating:4.3,boost:0,upgrades:0,sold:false});
+    rating:4.3,boost:0,upgrades:0,sold:false,
+    branches:1,execs:{},rnd:0,taxMode:'honest',ipo:null});
   var old=S.job; if(old){ S.jobHist.push({name:old.name,tier:old.tier,net:old.net,from:old.start,to:S.day}); S.job=null; }
   news(bt.name+' 개업 — 총 투자 '+short(need)+'원','good');
   if(bt.prof) news(bt.id==='clinic'?'의료사고 배상 리스크가 매달 따라붙습니다':'수임 사고 배상·과태료 리스크가 매달 따라붙습니다','warn');
@@ -1808,20 +1994,21 @@ ACT.sheetCloseBiz=function(el){
     '<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">취소</button>');
 };
 ACT.hire=function(el){
-  var b=findBiz(el.getAttribute('data-bid')); if(!b) return;
-  var bt=bizType(b.type);
-  if(num(b.staff)>=bt.staffMax) return toast('인력 정원입니다','bad');
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  if(num(b.staff)>=opStaffMax(b)) return toast('인력 정원입니다 ('+opStaffMax(b)+'명)','bad');
   b.staff=num(b.staff)+1;
-  news(b.name+' 직원 채용 — 월 급여 '+short(bt.staffWage)+' + 4대보험','info');
-  save(true); render();
+  news((b.name||'사업장')+' 직원 채용 — 월 급여 '+short(eco.staffWage)+' + 4대보험','info');
+  save(true); reopenOp(b);
 };
 ACT.fire=function(el){
-  var b=findBiz(el.getAttribute('data-bid')); if(!b) return;
-  if(num(b.staff)<=0) return;
-  var bt=bizType(b.type), sev=Math.round(bt.staffWage*2);
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  if(num(b.staff)<=0) return toast('정리할 직원이 없습니다','info');
+  var eco=bizEcon(b), sev=Math.round(num(eco.staffWage)*2);
+  if(num(S.cash)<sev) return toast('퇴직금 '+short(sev)+'원이 부족합니다','bad');
   S.cash-=sev; b.staff=num(b.staff)-1;
   news('직원 정리 — 퇴직금 '+short(sev)+'원','bad');
-  save(true); render();
+  save(true); reopenOp(b);
 };
 ACT.upgradeBiz=function(el){
   var b=findBiz(el.getAttribute('data-bid')); if(!b) return;
@@ -4170,7 +4357,7 @@ var CORPS=[
   {name:'호평 세탁소', cap:8e8,   sector:'세탁',      owner:'권 사장', big:0},
   {name:'묵현 카센터', cap:6e8,   sector:'자동차 정비', owner:'황 사장', big:0}
 ];
-function myFirmCap(){ return bizValue()+famBizValue(); }
+function myFirmCap(){ return bizValue()+famBizValue()+subsValue(); }
 function corpIndex(name){ for(var i=0;i<CORPS.length;i++) if(CORPS[i].name===name) return i; return 0; }
 function corpRanking(){
   var my=myFirmCap();
@@ -4189,6 +4376,7 @@ function myCorpRank(){
 function corpValue(){
   var t=0;
   for(var k in (S.corps||{})){ var c=S.corps[k]; if(c) t+=num(c.amt); }
+  t+=subsValue();
   return Math.round(t);
 }
 function corpDividendMonthly(){
@@ -4558,8 +4746,12 @@ function familyBizDef(w){
   for(var i=0;i<FAMILY_BIZ.length;i++) if(FAMILY_BIZ[i].wealth===w) return FAMILY_BIZ[i];
   return null;
 }
-function famBizValue(){ return S.famBiz?Math.round(num(S.famBiz.value)):0; }
-function famBizProfit(){ return S.famBiz?Math.round(num(S.famBiz.profit)):0; }
+function famBizValue(){
+  if(!S.famBiz) return 0;
+  var n=branchN(S.famBiz), rnd=clamp(num(S.famBiz.rnd,0),0,RND_MAX);
+  return Math.round(num(S.famBiz.value)*Math.pow(n,0.9)*(1+0.05*rnd));
+}
+function famBizProfit(){ return S.famBiz?Math.round(bizProfit(S.famBiz)):0; }
 function famBizGate(){
   if(S.famBiz) return {ok:false, why:'이미 가업을 승계했습니다', done:true};
   var def=familyBizDef(S.parentWealth);
@@ -4611,7 +4803,9 @@ ACT.inheritFamilyBiz=function(){
   }
   var profit=Math.max(100000,Math.round(rnd(def.profit[0],def.profit[1])/10000)*10000);
   S.famBiz={id:def.id,name:def.name,icon:def.icon,value:value,profit:profit,
-    day:S.day,age:ageOf(S.day),tax:tax,rate:rate,paid:paid,loan:loan};
+    day:S.day,age:ageOf(S.day),tax:tax,rate:rate,paid:paid,loan:loan,
+    econ:famEcon(def.id,profit), staff:Math.max(0,num((FAM_ECON[def.id]||{}).needStaff,2)-1),
+    hp:100, rating:4.3, branches:1, execs:{}, rnd:0, taxMode:'honest', baseProfit:profit};
   news(def.name+' 승계 — 상속세 '+short(tax)+'원 정산 (평가액 '+short(value)+')','good');
   if(loan>0) news('상속세 부족분 '+short(loan)+'원 — '+months+'개월 분납으로 전환','info');
   save(true); render();
@@ -4629,10 +4823,12 @@ function familyBizCard(){
   var b='';
   if(S.famBiz){
     b+=row('보유 가업',esc(S.famBiz.name));
-    b+=row('평가액',wonShort(S.famBiz.value),'pos');
-    b+=row('월 순익',signedWon(S.famBiz.profit),'pos');
+    b+=row('평가액',wonShort(famBizValue()),'pos');
+    b+=row('월 순익',signedWon(famBizProfit()),famBizProfit()>=0?'pos':'neg');
+    b+=row('지점',branchN(S.famBiz)+'호점');
     b+=row('승계일','만 '+num(S.famBiz.age)+'세 · '+dateFull(num(S.famBiz.day)));
     b+='<div class="note good" style="margin-top:8px"><span class="ic">👑</span><div>가업이 내 자산으로 편입되었습니다. 자동으로 운영되고 매달 순익이 들어옵니다.</div></div>';
+    b+='<button class="btn slate full" data-act="sheetFamBiz" style="margin-top:8px">🏪 가업 관리 · 지점·임원·R&D</button>';
     return card('가업','승계 완료',b,'👑');
   }
   var def=familyBizDef(S.parentWealth);
@@ -4786,6 +4982,7 @@ ACT.nextGen=function(el){
   ns.biz=JSON.parse(JSON.stringify(old.biz||[]));
   ns.famBiz=old.famBiz?JSON.parse(JSON.stringify(old.famBiz)):null;
   ns.corps=JSON.parse(JSON.stringify(old.corps||{}));
+  ns.subs=JSON.parse(JSON.stringify(old.subs||[]));
   ns.props=propsKept;
   ns.loans=[];
   ns.deposits=[]; ns.holdings={}; ns.coins={};
@@ -4919,6 +5116,632 @@ ACT.polResign=function(){
   news(nm+' 직책을 사임했습니다','info');
   toast(nm+' 사임 완료');
   save(true); render();
+};
+
+/* =========================================================================
+   v1.3 REAL — 🏪 사업 대확장 (지점·임원·R&D·IPO·세무) / 🕵️ M&A·첩보 / 가업 관리
+   ========================================================================= */
+
+/* ---------------- 공통 ---------------- */
+function findOp(bid){ if(bid==='fam') return S.famBiz; return findBiz(bid); }
+function reopenOp(b){
+  if(!b) return;
+  if(b===S.famBiz) openOpSheet(b,true); else openOpSheet(b,false);
+}
+function hasCmo(b){ return !!(((b||{}).execs)||{}).cmo; }
+/* 지점이 늘면 정원도 는다 */
+function opStaffMax(b){
+  var eco=bizEcon(b); if(!eco) return 0;
+  return Math.max(num(eco.staffMax),Math.round(num(eco.staffMax)*branchNeedMult(branchN(b))));
+}
+function deltaTxt(cur,next){
+  cur=num(cur); next=num(next);
+  if(!cur) return '';
+  var d=(next/cur-1)*100;
+  return (d>=0?'+':'')+Math.round(d)+'%';
+}
+function psRow(k,v,cls){ return '<div class="ps-row '+(cls||'')+'"><span>'+k+'</span><b>'+v+'</b></div>'; }
+function infoRow(k,v,cls){ return '<div class="kv"><span class="k">'+k+'</span><span class="v '+(cls||'')+'">'+v+'</span></div>'; }
+
+/* ---------------- 상장 배당 ---------------- */
+function ipoDividendMonthly(){
+  var m=calOf(S.day).m;
+  if((m-1)%3!==0) return 0;
+  var t=0;
+  (S.biz||[]).forEach(function(b){ if(!b.sold&&b.ipo) t+=num(b.ipo.val,0)*0.02/4; });
+  return Math.round(t);
+}
+
+/* ---------------- 월간 사업 운영 (엔진 훅) ---------------- */
+function bizMonthlyTick(){
+  (S.biz||[]).forEach(function(b){ if(b.sold) return; bizOpMonthly(b,false); });
+  if(S.famBiz) bizOpMonthly(S.famBiz,true);
+  (S.subs||[]).forEach(function(x){
+    x.value=Math.max(0,Math.round(num(x.value)*(1+gauss()*0.02+0.002)));
+    x.div=Math.max(0,Math.round(num(x.div)*(1+gauss()*0.03+0.002)));
+  });
+}
+function bizOpMonthly(b,isFam){
+  var eco=bizEcon(b); if(!eco) return;
+  var n=branchN(b), ex=b.execs||{};
+  /* 별점 — 점장이 있으면 방어, 지점이 늘면 관리 난이도 상승 */
+  var drift=(chance(0.5)?rnd(-0.15,0.15):0)+(num(b.hp)>90?0.03:-0.05);
+  if(ex.manager) drift+=0.06; else if(n>1) drift-=0.03*(n-1);
+  b.rating=clamp(num(b.rating,4.3)+drift,2,5);
+  /* 매장 상태 — 규모가 커질수록 관리 난이도 상승, 점장은 자동 관리(감소 55%) */
+  var hpLoss=2+0.35*Math.pow(num(b.staff),0.8)+0.9*(n-1);
+  if(ex.manager) hpLoss*=0.45;
+  b.hp=clamp(num(b.hp,100)-hpLoss+(b.upgrades?1:0),40,100);
+  if(chance(Math.min(0.5,0.08*n)*(ex.manager?0.6:1))){
+    b.hp=clamp(num(b.hp)-6,40,100);
+    news(b.name+' ('+n+'호점): 알바생 무단결근 — 매출 타격','bad');
+  }
+  if(chance(0.06)){
+    b.rating=clamp(num(b.rating)-0.2,2,5);
+    news(b.name+': 진상 손님 컴플레인, 리뷰 별점 하락','warn');
+  }
+  /* 마케팅팀장 — 매달 자동 홍보 */
+  b.boost=ex.cmo?1:0;
+  /* 전문직 사고 리스크 (CFO 있으면 50%) */
+  if(!isFam&&eco.prof&&chance(0.05*(ex.cfo?0.5:1))){
+    var loss=rint(8000000,35000000);
+    S.cash-=loss;
+    b.rating=clamp(num(b.rating)-0.25,2,5);
+    b.hp=clamp(num(b.hp)-8,40,100);
+    news((eco.id==='clinic'?'의료사고 합의금':'수임 사고 배상·과태료')+' '+short(loss)+'원 — 별점·신뢰도 하락','bad');
+  }
+  bizAuditCheck(b);
+  /* 상장 주가 변동 */
+  if(b.ipo){
+    var p=bizPnL(b,false);
+    var chg=gauss()*0.06+((p&&p.net>0)?0.012:-0.02);
+    b.ipo.idx=clamp(num(b.ipo.idx,1)*(1+chg),0.15,12);
+    b.ipo.chg=chg*100;
+    if(chance(0.25)) news(b.name+' 주가 '+(chg>=0?'▲':'▼')+Math.abs(chg*100).toFixed(1)+'% (공모가 대비 '+Math.round((num(b.ipo.idx,1)-1)*100)+'%)',chg>=0?'good':'info');
+  }
+}
+/* 세무조사 — 공격적 절세의 대가 */
+function bizAuditCheck(b){
+  var mode=taxModeDef(b);
+  if(!mode.audit) return;
+  var p=num(mode.audit);
+  if(((b.execs)||{}).cfo) p*=0.5;
+  if(!chance(p)) return;
+  var pnl=bizPnL(b,false); if(!pnl) return;
+  var honest=Math.max(0,pnl.pretax)*bizBaseTaxRate();
+  var saved=Math.max(0,honest-pnl.tax);
+  var fine=Math.round(Math.max(1000000,saved*6*1.25)/10000)*10000;
+  S.cash-=fine;
+  b.rating=clamp(num(b.rating)-0.3,2,5);
+  S.credit=clamp(num(S.credit)-6,300,1000);
+  var was=mode.name;
+  b.taxMode='honest';
+  news(plainName(b)+': 세무조사 적발 — '+was+' → 성실신고 전환, 추징금·가산세 '+short(fine)+'원','bad');
+}
+function plainName(b){ return b&&b.name?b.name:(b&&b.econ?b.econ.name:'사업장'); }
+
+/* ---------------- 손익계산서 ---------------- */
+function pnlHtml(p,b){
+  var h='<div class="inv-h">📊 월 손익계산서 <span>'+(p.n>1?p.n+'개점 합산 · ':'')+'1개월 예상</span></div>';
+  h+='<div class="payslip">';
+  h+=psRow('매출 (추정)',comma(p.revenue),'');
+  h+=psRow('재료·상품 원가 ('+Math.round(bizCogs(p.eco)*100)+'%)','-'+comma(p.cogs),'ded');
+  h+=psRow('매출총이익',comma(p.gross),'');
+  if(p.fee>0) h+=psRow('플랫폼·본사 수수료 ('+Math.round(num(p.eco.fee)*100)+'%)','-'+comma(p.fee),'ded');
+  h+=psRow('임대료 ('+(p.n>1?p.n+'개점':'1개점')+')','-'+comma(p.rent),'ded');
+  h+=psRow('공과금·운영비','-'+comma(p.util),'ded');
+  h+=psRow('직원 인건비 ('+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명)','-'+comma(p.pay),'ded');
+  if(p.retire>0) h+=psRow('퇴직급여 충당','-'+comma(p.retire),'ded');
+  if(p.execPay>0) h+=psRow('임원 연봉 ('+execList(b).length+'명)','-'+comma(p.execPay),'ded');
+  h+=psRow('세금 ('+p.taxMode.name+' · 월할 '+Math.round(p.taxRate*1000)/10+'%)','-'+comma(p.tax),'ded');
+  h+='<div class="ps-row total"><span>월 순익</span><b style="color:'+(p.net>=0?'var(--pos)':'var(--neg)')+'">'+(p.net>=0?'+':'')+comma(p.net)+'</b></div>';
+  h+='</div>';
+  var eff=[];
+  eff.push('별점 '+p.rating.toFixed(1)+' (×'+(p.rating/4.3).toFixed(2)+')');
+  eff.push('상태 '+Math.round(p.hp)+'%');
+  if(p.market<1) eff.push('경기 침체 ×0.82');
+  if(p.season!==1) eff.push('시즌 ×'+p.season.toFixed(2));
+  if(p.exMult!==1) eff.push('임원 ×'+p.exMult.toFixed(2));
+  if(p.rndMult!==1) eff.push('R&D ×'+p.rndMult.toFixed(2));
+  if(p.promo!==1) eff.push('홍보 ×1.12');
+  h+='<div class="mini" style="margin-top:6px">매출 계수 — '+eff.join(' · ')+'</div>';
+  return h;
+}
+function costMixHtml(p){
+  var rev=Math.max(1,p.revenue);
+  var items=[['원가',p.cogs,'#8a98a3'],['인건비',p.pay+p.retire,'#d4a24a'],['임대·운영',p.rent+p.util,'#2f6fb3'],
+    ['수수료',p.fee,'#7a8992'],['임원',p.execPay,'#b8862f'],['세금',p.tax,'#d0342c']];
+  var total=0; items.forEach(function(x){ total+=x[1]; });
+  var bar='', leg='';
+  items.forEach(function(x){
+    var pct=x[1]/rev*100;
+    if(pct<=0) return;
+    bar+='<i style="width:'+pct.toFixed(2)+'%;background:'+x[2]+'"></i>';
+    leg+='<div class="mono-row"><span>'+x[0]+' '+(pct<1?pct.toFixed(1):Math.round(pct))+'%</span><b>'+short(x[1])+'</b></div>';
+  });
+  var netPct=Math.round(p.net/rev*100);
+  return '<div class="inv-h">🧮 매출 대비 비용 구조 <span>합계 '+Math.round(total/rev*100)+'%</span></div>'+
+    '<div style="display:flex;height:9px;border-radius:99px;overflow:hidden;background:var(--card3)">'+bar+'</div>'+
+    '<div style="margin-top:6px">'+leg+
+    '<div class="mono-row"><span><b>월 순익</b></span><b style="color:'+(p.net>=0?'var(--pos)':'var(--neg)')+'">'+(p.net>=0?'+':'')+short(p.net)+' ('+netPct+'%)</b></div></div>';
+}
+
+/* ---------------- 진단 ---------------- */
+function bizDiagnoseHtml(b,p){
+  var out=[], eco=p.eco, ex=b.execs||{};
+  var rev=Math.max(1,p.revenue);
+  /* 인력 */
+  if(p.staff<Math.ceil(p.need)){
+    var add=Math.ceil(p.need)-p.staff;
+    out.push(['warn','🧑‍🍳 인력 부족 — 직원 '+p.staff+'명 / 필요 '+Math.ceil(p.need)+'명. 매출 상한이 '+Math.round(p.cap*100)+'%로 막혀 있습니다. '+add+'명 채용 권장']);
+  } else if(p.staff>p.need*num(eco.capMax,1.4)+0.5){
+    out.push(['warn','✂️ 과잉 인력 — 매출 상한(×'+num(eco.capMax,1.4)+')에 이미 도달. 더 뽑아도 매출은 그대로, 인건비만 늘어납니다']);
+  }
+  if((p.pay+p.retire)/rev>0.42) out.push(['bad','💸 인건비가 매출의 '+Math.round((p.pay+p.retire)/rev*100)+'% — 이 업종 적정선(35%)을 넘습니다']);
+  if(p.rating<4.15) out.push(['bad','⭐ 별점 '+p.rating.toFixed(1)+' — 기준(4.3)보다 낮아 매출 '+Math.round((p.rating/4.3-1)*100)+'%'+(ex.manager?'':' · 점장 영입 시 하락 방어')]);
+  if(p.hp<80) out.push(['warn','🛠 매장 상태 '+Math.round(p.hp)+'% — 매출 ×'+(p.hp/100).toFixed(2)+'. 사업장 운영(1 AP)으로 회복']);
+  if(p.market<1) out.push(['warn','📉 경기 침체 — 매출 ×0.82 (곧 풀립니다)']);
+  if(p.season<1) out.push(['','🗓 비수기 — 시즌 계수 ×'+p.season.toFixed(2)]);
+  if(!b.boost) out.push(['warn','📢 이번 달 홍보 없음 — 홍보 1회로 매출 +12% (약 '+signedWon(bizPnLPatch(b,{boost:1}).net-p.net)+')']);
+  else out.push(['good','📢 이번 달 홍보 반영 중 (매출 +12%)']);
+  if(p.rnd<RND_MAX) out.push(['','🔬 R&D Lv.'+p.rnd+' — 투자 시 마진 +8%p (월 '+signedWon(bizPnLPatch(b,{rnd:p.rnd+1}).net-p.net)+')']);
+  if(!ex.manager) out.push(['','🧑‍💼 점장 없음 — 별점 하락·상태 악화를 막아줍니다 (월 '+short(execSalary('manager'))+')']);
+  if(!ex.cmo) out.push(['','📣 마케팅팀장 없음 — 영입하면 매출 +18%·매달 자동 홍보']);
+  if(!ex.cfo && p.tax>0) out.push(['','🧾 CFO 없음 — 세금 −15%·사고 위험 절반']);
+  if(p.taxMode.id==='honest'&&p.tax>0) out.push(['','🧾 성실신고 — 절세 전환 시 월 세금 '+signedWon(bizPnLPatch(b,{taxMode:'save'}).tax-p.tax)+' (조사 위험 1.2%/월)']);
+  if(p.n<BRANCH_MAX){
+    var nb=p.n+1, bcost=bizBranchCost(eco,nb);
+    var needS=Math.ceil(num(eco.needStaff)*branchNeedMult(nb));
+    var pbr=bizPnLPatch(b,{branches:nb,staff:Math.max(p.staff,needS)});
+    out.push(['','🏪 '+(nb)+'호점 확장 여지 — '+short(bcost)+' 투자, 직원 '+needS+'명까지 채우면 월 '+signedWon(pbr.net-p.net)]);
+  }
+  if(p.net<0){
+    out.unshift(['bad','🚨 적자 — 매출 '+short(p.revenue)+' 중 고정비(임대·인건비·임원)가 '+short(p.rent+p.util+p.pay+p.retire+p.execPay)+'입니다. 아래 개선 액션부터 처리하세요']);
+  }
+  if(!out.length) out.push(['good','✅ 큰 문제 없음 — 지점·R&D로 규모를 키울 단계입니다']);
+  var h='';
+  out.forEach(function(x){
+    var cls=x[0]==='bad'?'bad':(x[0]==='warn'?'warn':(x[0]==='good'?'good':''));
+    h+='<div class="note '+cls+'" style="margin-bottom:5px"><span class="ic">'+(x[0]==='good'?'✓':(x[0]==='bad'?'✕':'•'))+'</span><div>'+x[1]+'</div></div>';
+  });
+  return h;
+}
+
+/* ---------------- 액션 아이템 ---------------- */
+function opRow(title,desc,act,bid,label,extra){
+  return '<div class="item"><div class="body"><div class="t">'+title+'</div><div class="d">'+desc+'</div></div>'+
+    '<div class="r"><button class="btn sm '+(label==='자금 부족'?'':'pri')+'" data-act="'+act+'" data-bid="'+bid+'"'+(extra||'')+'>'+label+'</button></div></div>';
+}
+function bizActionItems(b,p){
+  var bid=(b===S.famBiz)?'fam':b.id, h='', cash=num(S.cash), eco=p.eco, ex=b.execs||{};
+  /* 홍보 */
+  if(b.boost){
+    h+='<div class="item"><div class="body"><div class="t">📢 홍보 (진행 중)</div><div class="d">이번 달 매출 +12% 반영됨 — '+(ex.cmo?'마케팅팀장이 매달 자동 집행':'다음 달에 다시 돌릴 수 있습니다')+'</div></div><div class="r"><span class="tag em">적용</span></div></div>';
+  } else {
+    var pb=bizPnLPatch(b,{boost:1});
+    h+=opRow('📢 홍보 (1회)','80만 · 이번 달 매출 +12% ('+deltaTxt(p.gross,pb.gross)+') → 월 순익 '+signedWon(pb.net-p.net),'boostBiz',bid,cash>=800000?'홍보':'자금 부족');
+  }
+  /* 직원 */
+  var ph=bizPnLPatch(b,{staff:p.staff+1});
+  h+=opRow('🧑‍🍳 직원 채용','현재 '+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명 · 월 급여 '+short(eco.staffWage)+' → 월 순익 '+signedWon(ph.net-p.net),'hire',bid,p.staff>=opStaffMax(b)?'정원':'채용');
+  if(p.staff>0){
+    var pf=bizPnLPatch(b,{staff:p.staff-1});
+    h+=opRow('✂️ 직원 정리','퇴직금 '+short(Math.round(num(eco.staffWage)*2))+' → 월 순익 '+signedWon(pf.net-p.net),'fire',bid,'정리');
+  }
+  /* 지점 */
+  if(p.n<BRANCH_MAX){
+    var nb=p.n+1, bcost=bizBranchCost(eco,nb);
+    var needS=Math.ceil(num(eco.needStaff)*branchNeedMult(nb));
+    var pbr=bizPnLPatch(b,{branches:nb,staff:Math.max(p.staff,needS)});
+    h+=opRow('🏪 '+(nb)+'호점 확장',short(bcost)+' 투자 · 매출 '+deltaTxt(p.gross,pbr.gross)+' · 직원 '+needS+'명까지 채우면 월 순익 '+signedWon(pbr.net-p.net),'branchExpand',bid,cash>=bcost?'확장':'자금 부족');
+  } else {
+    h+='<div class="item"><div class="body"><div class="t">🏪 지점</div><div class="d">10호점 — 최대 확장 완료</div></div><div class="r"><span class="tag gold">MAX</span></div></div>';
+  }
+  /* 임원 */
+  h+='<div class="inv-h">👔 임원 영입 <span>자동 운영·절세·리스크</span></div>';
+  EXECS.forEach(function(d){
+    if(ex[d.id]) return;
+    var patch={execs:{}}; for(var k in ex) patch.execs[k]=ex[k]; patch.execs[d.id]=true;
+    var pe=bizPnLPatch(b,patch);
+    h+=opRow(d.icon+' '+d.name+' 영입',short(execSignCost(d.id))+' 영입비 + 월 '+short(d.salary)+' → '+d.eff+' · 월 순익 '+signedWon(pe.net-p.net),'hireExec',bid,cash>=execSignCost(d.id)?'영입':'자금 부족',' data-id="'+d.id+'"');
+  });
+  execList(b).forEach(function(d){
+    h+=opRow('· '+d.name+' 해임','효과가 사라지고 월 인건비 '+short(d.salary)+' 절약','fireExec',bid,'해임',' data-id="'+d.id+'"');
+  });
+  /* R&D */
+  h+='<div class="inv-h">🏪 확장 · 🔬 R&D <span>규모·마진</span></div>';
+  if(p.rnd<RND_MAX){
+    var rc=bizRndCost(eco,p.rnd+1), pr=bizPnLPatch(b,{rnd:p.rnd+1});
+    h+=opRow('🔬 R&D Lv.'+(p.rnd+1)+' 투자',short(rc)+' · 마진 +8%p → 월 순익 '+signedWon(pr.net-p.net),'rndUp',bid,cash>=rc?'투자':'자금 부족');
+  } else {
+    h+='<div class="item"><div class="body"><div class="t">🔬 R&D</div><div class="d">Lv.5 — 최대 (마진 +40%)</div></div><div class="r"><span class="tag gold">MAX</span></div></div>';
+  }
+  /* 세무 */
+  h+='<div class="inv-h">🧾 세무 전략 <span>국세청</span></div>';
+  TAX_MODES.forEach(function(t){
+    if((b.taxMode||'honest')===t.id){
+      h+='<div class="item on"><div class="body"><div class="t">'+t.icon+' 세무: '+t.name+'</div><div class="d">'+esc(t.desc)+' · 월 세금 '+short(p.tax)+'</div></div><div class="r"><span class="tag em">적용</span></div></div>';
+      return;
+    }
+    var pt=bizPnLPatch(b,{taxMode:t.id});
+    h+=opRow(t.icon+' 세무: '+t.name,esc(t.desc)+' · 월 세금 현재 대비 '+signedWon(pt.tax-p.tax),'setTaxMode',bid,'전환',' data-mode="'+t.id+'"');
+  });
+  return h;
+}
+
+/* ---------------- IPO ---------------- */
+function ipoGate(b){
+  if(b.ipo) return {ok:false, done:true, why:'이미 코스닥 상장사입니다'};
+  var p=bizPnL(b,false);
+  if(!p) return {ok:false, why:'사업체 정보 없음'};
+  var val=bizValuePer(b), n=p.n;
+  var miss=[];
+  if(!(p.net>0)) miss.push('흑자 운영 (현재 '+signedWon(p.net)+')');
+  if(!(val>=IPO_MIN_VAL||n>=IPO_MIN_BRANCH)) miss.push('기업가치 10억+ 또는 지점 3개+ (현재 '+short(val)+' · '+n+'호점)');
+  if(!(specScore()>=IPO_MIN_SPEC||num(S.spec.network)>=IPO_MIN_NET)) miss.push('스펙 '+IPO_MIN_SPEC+'+ 또는 인맥 '+IPO_MIN_NET+'+ (현재 스펙 '+specScore()+' · 인맥 '+Math.round(num(S.spec.network))+')');
+  if(miss.length) return {ok:false, why:miss.join(' · '), val:val, p:p};
+  return {ok:true, why:'', val:val, p:p};
+}
+function ipoSection(b,p){
+  var h='<div class="inv-h">📈 코스닥 상장 (IPO) <span>공모자금 + 프리미엄 1.6배</span></div>';
+  if(b.ipo){
+    var idx=num(b.ipo.idx,1);
+    h+=infoRow('상장일',dateFull(num(b.ipo.day)));
+    h+=infoRow('공모가','지수 100 (현재 '+(idx*100).toFixed(0)+', '+(idx>=1?'+':'')+Math.round((idx-1)*100)+'%)',idx>=1?'pos':'neg');
+    h+=infoRow('기업가치',wonShort(bizValuePer(b)),'pos');
+    h+=infoRow('공모 당시 가치',wonShort(num(b.ipo.val)));
+    h+=infoRow('분기 배당',wonShort(num(b.ipo.val)*0.02/4)+' · 분기 1회','pos');
+    h+='<div class="mini" style="margin-top:6px">주가는 매달 ±6% 안에서 움직입니다. 상장 프리미엄으로 기업가치가 1.6배 뛰어 재계 순위에 반영됩니다.</div>';
+    return h;
+  }
+  var g=ipoGate(b);
+  if(g.ok){
+    var raise=Math.round(num(g.val)*0.30);
+    h+=infoRow('기업가치',wonShort(g.val),'pos');
+    h+=infoRow('예상 공모자금 (25~35%)',short(Math.round(num(g.val)*0.25))+' ~ '+short(Math.round(num(g.val)*0.35)),'pos');
+    h+=infoRow('상장 후 기업가치',wonShort(Math.round(num(g.val)*IPO_PREMIUM)),'pos');
+    h+='<button class="btn gold full" data-act="doIpo" data-bid="'+b.id+'" style="margin-top:8px">📈 코스닥 상장 신청 (심사 수수료 5,000만)</button>';
+    h+='<div class="mini" style="margin-top:6px">심사 수수료 5,000만 원 · 승인 확률 85% · 실패 시 수수료만 소멸</div>';
+  } else if(g.done){
+    h+='<div class="note good"><span class="ic">📈</span><div>'+esc(g.why)+'</div></div>';
+  } else {
+    h+='<div class="note warn"><span class="ic">🔒</span><div>상장 조건 미달 — '+esc(g.why)+'</div></div>';
+    if(g.p){
+      h+=infoRow('현재 기업가치',wonShort(g.val));
+      h+=infoRow('현재 월 순익',signedWon(g.p.net),g.p.net>=0?'pos':'neg');
+    }
+  }
+  return h;
+}
+ACT.sheetIPO=function(el){
+  var b=findBiz(el.getAttribute('data-bid')); if(!b) return;
+  var p=bizPnL(b,false); if(!p) return;
+  openSheet('<h3>📈 '+esc(b.name)+' 코스닥 상장</h3><p class="lead">흑자 사업체를 코스닥에 올려 공모자금을 받습니다.</p>'+ipoSection(b,p)+
+    '<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>');
+};
+ACT.doIpo=function(el){
+  var b=findBiz(el.getAttribute('data-bid')); if(!b) return;
+  var g=ipoGate(b);
+  if(!g.ok) return toast(g.why,'bad');
+  if(num(S.cash)<50000000) return toast('심사 수수료 5,000만 원이 부족합니다','bad');
+  S.cash-=50000000;
+  if(!chance(0.85)){
+    news(b.name+' 코스닥 상장 심사 탈락 — 수수료 5,000만 원 소멸','bad');
+    save(true); render(); return toast('상장 심사 탈락... 실적을 더 키우세요','bad');
+  }
+  var val=num(g.val);
+  var rate=ipoRaiseRate();
+  var raise=Math.round(val*rate);
+  S.cash+=raise;
+  b.ipo={day:S.day,val:val,raise:raise,rate:rate,idx:1,chg:0};
+  news('📈 '+b.name+' 코스닥 상장 성공! 공모자금 '+short(raise)+'원 유입 (기업가치 '+short(val)+' → '+short(Math.round(val*IPO_PREMIUM))+')','good');
+  save(true); render();
+  openSheet('<h3>📈 상장 성공!</h3><p class="lead">'+esc(b.name)+' — 코스닥 상장</p>'+
+    infoRow('공모 비율',Math.round(rate*100)+'%')+
+    infoRow('공모자금 유입','+'+wonShort(raise),'pos')+
+    infoRow('기업가치',wonShort(val)+' → '+wonShort(Math.round(val*IPO_PREMIUM)),'pos')+
+    infoRow('재계 순위',(myCorpRank()||'-')+'위',(myCorpRank()&&myCorpRank()<=10)?'pos':'')+
+    '<div class="note good" style="margin-top:8px"><span class="ic">📈</span><div>분기마다 배당이 들어오고 주가가 매달 움직입니다. 지점·R&D로 기업가치를 더 키우세요.</div></div>'+
+    '<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>');
+};
+
+/* ---------------- 사업장 관리 시트 (핵심) ---------------- */
+function openOpSheet(b,isFam){
+  var eco=bizEcon(b), p=bizPnL(b,false); if(!eco||!p) return;
+  var h='<h3>'+esc(plainName(b))+(p.n>1?' <span class="tag gold">'+p.n+'호점</span>':'')+(b.ipo?' <span class="tag blue">상장</span>':'')+'</h3>';
+  h+='<p class="lead">'+(isFam?'승계받은 가업 — 매달 자동 운영됩니다. ':'')+esc(eco.note||'')+'</p>';
+  h+='<div class="stats">'+
+     '<div class="stat"><div class="k">월 순익</div><div class="v" style="color:'+(p.net>=0?'var(--pos)':'var(--neg)')+'">'+(p.net>=0?'+':'')+short(p.net)+'</div></div>'+
+     '<div class="stat"><div class="k">별점</div><div class="v">'+p.rating.toFixed(1)+'</div></div>'+
+     '<div class="stat"><div class="k">매장 상태</div><div class="v">'+Math.round(p.hp)+'%</div></div>'+
+     '</div>';
+  h+=pnlHtml(p,b);
+  h+=costMixHtml(p);
+  h+='<div class="inv-h">💡 진단 <span>적자·부진 원인</span></div>'+bizDiagnoseHtml(b,p);
+  h+='<div class="inv-h">📈 개선 액션 <span>기대 효과 포함</span></div>'+bizActionItems(b,p);
+  if(!isFam){
+    h+='<div class="divider"></div>'+ipoSection(b,p);
+    h+='<div class="divider"></div>'+infoRow('사업 위험도',riskLabel(eco.risk))+
+       '<div class="btn-row" style="margin-top:8px"><button class="btn sm" data-act="runBiz">사업장 운영 (1 AP)</button>'+
+       '<button class="btn sm danger" data-act="sheetCloseBiz" data-bid="'+b.id+'">폐업</button></div>';
+  } else {
+    h+='<div class="divider"></div><div class="mini">가업은 자동 운영 — 직접 운영(사업장 운영)으로 상태를 올릴 수 있습니다.</div>';
+  }
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+}
+ACT.sheetBiz=function(el){ var b=findBiz(el.getAttribute('data-id')); if(!b) return; openOpSheet(b,false); };
+ACT.sheetFamBiz=function(){ if(!S.famBiz) return toast('승계한 가업이 없습니다','info'); openOpSheet(S.famBiz,true); };
+
+/* ---------------- v1.3 액션 ---------------- */
+ACT.branchExpand=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b), p=bizPnL(b,false); if(!eco||!p) return;
+  var nb=p.n+1;
+  if(nb>BRANCH_MAX) return toast('10호점이 최대입니다','info');
+  var cost=bizBranchCost(eco,nb);
+  if(num(S.cash)<cost) return toast(nb+'호점 투자금 '+wonShort(cost)+' 부족','bad');
+  S.cash-=cost;
+  b.branches=nb;
+  var needS=Math.ceil(num(eco.needStaff)*branchNeedMult(nb));
+  news(plainName(b)+' '+nb+'호점 오픈 — 투자 '+short(cost)+'원 (필요 인력 '+needS+'명)','good');
+  if(num(b.staff)<needS) news(nb+'호점 인력 부족 — 직원 채용이 필요합니다','warn');
+  save(true); reopenOp(b);
+};
+ACT.hireExec=function(el){
+  var b=findOp(el.getAttribute('data-bid')), d=execDef(el.getAttribute('data-id'));
+  if(!b||!d) return;
+  b.execs=b.execs||{};
+  if(b.execs[d.id]) return toast('이미 영입했습니다','info');
+  var cost=execSignCost(d.id);
+  if(num(S.cash)<cost) return toast('영입비 '+wonShort(cost)+' 부족','bad');
+  S.cash-=cost;
+  b.execs[d.id]=1;
+  news(plainName(b)+' '+d.name+' 영입 — '+d.eff,'good');
+  save(true); reopenOp(b);
+};
+ACT.fireExec=function(el){
+  var b=findOp(el.getAttribute('data-bid')), d=execDef(el.getAttribute('data-id'));
+  if(!b||!d) return;
+  if(!(b.execs||{})[d.id]) return;
+  b.execs[d.id]=0;
+  news(plainName(b)+' '+d.name+' 해임','info');
+  save(true); reopenOp(b);
+};
+ACT.rndUp=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b), p=bizPnL(b,false); if(!eco||!p) return;
+  var lv=p.rnd+1;
+  if(lv>RND_MAX) return toast('R&D Lv.5가 최대입니다','info');
+  var cost=bizRndCost(eco,lv);
+  if(num(S.cash)<cost) return toast('R&D 투자금 '+wonShort(cost)+' 부족','bad');
+  S.cash-=cost;
+  b.rnd=lv;
+  news(plainName(b)+' R&D Lv.'+lv+' — 마진 +'+Math.round(rndMarginBonus(lv)*100)+'%','good');
+  save(true); reopenOp(b);
+};
+ACT.setTaxMode=function(el){
+  var b=findOp(el.getAttribute('data-bid')), mode=el.getAttribute('data-mode');
+  if(!b||!mode) return;
+  var d=taxModeDef({taxMode:mode});
+  b.taxMode=mode;
+  news(plainName(b)+' 세무 전략 → '+d.name+' ('+d.desc+')','info');
+  save(true); reopenOp(b);
+};
+/* 홍보 — 기대효과를 토스트로도 보여준다 */
+ACT.boostBiz=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  if(b.boost) return toast('이번 달 홍보는 이미 반영됐습니다','info');
+  if(num(S.cash)<800000) return toast('홍보비 80만 원 필요','bad');
+  var p0=bizPnL(b,false), p1=bizPnLPatch(b,{boost:1});
+  S.cash-=800000; b.boost=1;
+  b.rating=clamp(num(b.rating,4.3)+0.05,2,5);
+  news(plainName(b)+' 홍보 집행 — 이번 달 매출 +12% (월 순익 '+signedWon(p1.net-p0.net)+')','good');
+  toast('홍보 효과: 매출 +12% · 순익 '+signedWon(p1.net-p0.net),'good');
+  save(true); render(); reopenOp(b);
+};
+/* 사업장 운영 — 모든 사업장 상태 회복 */
+ACT.runBiz=function(){
+  if(!S.biz.length) return toast('사업장이 없습니다','bad');
+  if(healBlock()) return;
+  if(!useAP(1)) return;
+  var n=0;
+  S.biz.forEach(function(bb){
+    if(bb.sold) return;
+    bb.hp=clamp(num(bb.hp)+9,0,100);
+    bb.rating=clamp(num(bb.rating,4.3)+0.06,2,5);
+    n++;
+  });
+  if(S.famBiz){ S.famBiz.hp=clamp(num(S.famBiz.hp)+7,0,100); S.famBiz.rating=clamp(num(S.famBiz.rating,4.3)+0.04,2,5); }
+  addFat(10); S.health.mental=clamp(S.health.mental-2,0,100);
+  if(chance(0.15)){ S.cash+=rint(200000,900000); news('현장 판매 호조 — 추가 매출','good'); }
+  news('사업장 '+n+'곳 직접 운영 (매장 상태 회복)','info');
+  save(true); render();
+};
+
+/* ---------------- 사업 페이지 ---------------- */
+function bizPage(){
+  var h='';
+  if(S.biz.length){
+    S.biz.forEach(function(b){
+      if(b.sold) return;
+      var p=bizPnL(b,false); if(!p) return;
+      var hires=execList(b).length;
+      h+='<div class="item"><div class="body"><div class="t">'+p.eco.icon+' '+esc(b.name)+
+        '<span class="tag '+(p.net>0?'em':'red')+'">'+(p.net>0?'흑자':'적자')+'</span>'+
+        (b.ipo?'<span class="tag blue">상장</span>':'')+'</div>'+
+        '<div class="d">'+(p.n>1?p.n+'호점 · ':'')+'직원 '+b.staff+'명 · 별점 '+num(b.rating,4.3).toFixed(1)+' · R&D Lv.'+p.rnd+(hires?' · 임원 '+hires+'명':'')+'</div>'+
+        '<div class="d"><b class="'+(p.net>=0?'pos':'neg')+'">월 순익 '+signedWon(p.net)+'</b> · 기업가치 '+short(bizValuePer(b))+'</div></div>'+
+        '<div class="r"><button class="btn xs" data-act="sheetBiz" data-id="'+b.id+'">관리</button></div></div>';
+    });
+    h+='<button class="btn pri full" data-act="runBiz" style="margin-top:8px">사업장 운영 (1 AP)</button>';
+    h+='<div class="divider"></div>';
+  }
+  if(S.famBiz){
+    var fp=bizPnL(S.famBiz,false);
+    h+='<div class="item on"><div class="body"><div class="t">'+S.famBiz.icon+' '+esc(S.famBiz.name)+' <span class="tag gold">가업</span>'+
+      (num(S.famBiz.branches,1)>1?'<span class="tag">'+branchN(S.famBiz)+'호점</span>':'')+'</div>'+
+      '<div class="d">평가액 '+short(famBizValue())+' · 월 순익 '+signedWon(fp?fp.net:S.famBiz.profit)+' · 자동 운영</div></div>'+
+      '<div class="r"><button class="btn xs" data-act="sheetFamBiz">관리</button></div></div>';
+    h+='<div class="divider"></div>';
+  } else if(famBizGate().ok){
+    h+='<div class="item"><div class="body"><div class="t">'+familyBizDef(S.parentWealth).icon+' 가업 승계 가능 <span class="tag gold">기회</span></div>'+
+      '<div class="d">'+esc(familyBizDef(S.parentWealth).name)+' — 연애·가족 탭에서 신청</div></div>'+
+      '<div class="r"><button class="btn xs" data-act="go" data-tab="love" data-sub="family">보기</button></div></div>';
+    h+='<div class="divider"></div>';
+  }
+  h+='<div class="mini" style="margin-bottom:8px">창업 업종 — 총 필요자금이 클수록 매출·이익도 큽니다 (세후 월 순익 기준)</div>';
+  BIZ_TYPES.forEach(function(bt){
+    var need=bt.dep+bt.key+bt.fit+bt.stock;
+    var gate=bizGate(bt), bp=bizProfit({type:bt.id,staff:bizStartStaff(bt),hp:100,rating:4.3},false);
+    h+='<div class="item"><div class="body"><div class="t">'+bt.icon+' '+bt.name+(bt.prof?' <span class="tag gold">전문직</span>':'')+'</div>'+
+      '<div class="d">'+short(need)+' 필요 · 월 순익 '+signedWon(bp)+(bt.prof?(' · '+(gate.ok?'자격 충족':'<b class="neg">'+esc(gate.why)+'</b>')):'')+'</div></div>'+
+      '<div class="r"><button class="btn sm" data-act="openBizSheet" data-id="'+bt.id+'">'+(bt.prof&&!gate.ok?'자격':'창업')+'</button></div></div>';
+  });
+  return card('사업','창업·운영·확장',h,'🏪');
+}
+
+/* ---------------- 재계 순위 + M&A·첩보 ---------------- */
+function maCard(){
+  var arr=CORPS.map(function(c,i){ return {i:i,c:c}; });
+  arr.sort(function(a,b){ return a.c.cap-b.c.cap; });
+  var h='<div class="mini" style="margin-bottom:8px">🕵️ 첩보로 약점·적정 인수가를 파악하고, 인수하면 <b>계열사</b>가 되어 매달 배당이 들어옵니다. 계열사 가치는 재계 순위에 잡힙니다.</div>';
+  var shown=0;
+  arr.forEach(function(x){
+    if(shown>=16) return;
+    var c=x.c, price=acqBasePrice(c);
+    if(shown>=8&&price>netWorth()*1.5) return;
+    shown++;
+    var owned=hasSub(x.i);
+    var spy=(S.spy||{})[String(x.i)];
+    h+='<div class="item'+(owned?' on':'')+'"><div class="body"><div class="t">'+esc(c.name)+
+      (owned?' <span class="tag em">계열사</span>':'')+(c.big?'':' <span class="tag">중소</span>')+'</div>'+
+      '<div class="d">'+esc(c.sector)+' · 기업가치 '+short(c.cap)+' · 인수 '+short(price)+
+      (owned?(' · 월 배당 '+short(owned.div)):(spy?' · 첩보 완료':''))+'</div></div>'+
+      '<div class="r"><button class="btn xs '+(owned?'':'pri')+'" data-act="sheetMA" data-i="'+x.i+'">'+(owned?'관리':'인수')+'</button></div></div>';
+  });
+  h+='<div class="mini" style="margin-top:6px">계열사 '+(S.subs||[]).length+'/'+SUBS_MAX+'개 · 월 배당 합계 '+short(subDividendMonthly())+'원</div>';
+  return card('M&A · 첩보','하위·중견 기업 인수',h,'🕵️');
+}
+function mySubsCard(){
+  var subs=(S.subs||[]);
+  if(!subs.length) return '';
+  var b='';
+  subs.forEach(function(x){
+    b+='<div class="item"><div class="body"><div class="t">'+esc(x.name)+' <span class="tag em">계열사</span></div>'+
+      '<div class="d">'+esc(x.sector)+' · 가치 '+short(x.value)+' · 월 배당 '+short(x.div)+' · 인수 '+short(x.buy)+'</div></div>'+
+      '<div class="r"><button class="btn xs" data-act="sheetMA" data-i="'+x.i+'">관리</button></div></div>';
+  });
+  b+='<div class="mini" style="margin-top:6px">계열사 배당은 매달 자동으로 들어옵니다.</div>';
+  return card('내 계열사',subs.length+'개 · '+short(subDividendMonthly())+'/월',b,'🏢');
+}
+function rankPage(){
+  var arr=corpRanking(), myRank=myCorpRank(), myCap=myFirmCap();
+  var h='';
+  h+='<div class="tiercard" style="border-color:var(--line)"><div class="tname" style="color:var(--gold)">'+(myRank?myRank+'위':'순위권 밖')+'</div>'+
+    '<div class="tpct">'+(S.name+' 그룹 · 기업가치 '+short(myCap))+'</div></div>';
+  if(!S.biz.length&&!S.famBiz&&!(S.subs||[]).length) h+='<div class="note" style="margin-bottom:8px"><span class="ic">🏢</span><div>아직 사업체가 없습니다. <b>사업→창업</b>으로 회사를 세우면 재계 순위에 이름을 올립니다.</div></div>';
+  else {
+    var next=arr[Math.max(0,myRank-2)];
+    if(next&&!next.mine) h+='<div class="note" style="margin-bottom:8px"><span class="ic">↑</span><div>한 단계 위는 <b>'+esc(next.name)+'</b> ('+short(next.cap)+') — 기업가치를 '+(next.cap-myCap>0?short(next.cap-myCap):'0')+'원 더 키우면 따라잡습니다.</div></div>';
+  }
+  var top=arr.slice(0,10), around=[];
+  if(myRank>10) around=arr.slice(Math.max(10,myRank-3),myRank+1);
+  function rowOf(c,rank){
+    return '<div class="item '+(c.mine?'on':'')+'"><div class="body"><div class="t">'+rank+'. '+esc(c.name)+
+      (c.mine?' <span class="tag gold">내 회사</span>':'')+'</div>'+
+      '<div class="d">'+esc(c.sector)+' · '+short(c.cap)+'</div></div>'+
+      '<div class="r">'+(c.mine?'<span class="tag gold">내 그룹</span>':'<button class="btn xs" data-act="corpInvestSheet" data-i="'+corpIndex(c.name)+'">지분</button>')+'</div></div>';
+  }
+  top.forEach(function(c,i){ h+=rowOf(c,i+1); });
+  if(around.length){
+    h+='<div class="mono-row" style="justify-content:center;color:var(--muted)">⋯</div>';
+    around.forEach(function(c){ h+=rowOf(c,arr.indexOf(c)+1); });
+  }
+  h+='<div class="divider"></div><div class="inv-h">기업 지분 <span>장기 투자</span></div>';
+  var stake='';
+  for(var k in (S.corps||{})){ var c2=S.corps[k]; if(!c2||!num(c2.amt)) continue;
+    stake+='<div class="mono-row"><span>'+esc(c2.name)+' 지분</span><b>'+short(c2.amt)+'</b></div>';
+  }
+  h+=stake||'<div class="empty">아직 보유한 기업 지분이 없습니다</div>';
+  h+='<div class="mini" style="margin-top:8px">지분은 매달 평가액이 바뀌고 0.3% 배당이 들어옵니다. 순위는 내 사업체·계열사 가치 기준.</div>';
+  return card('대한민국 재계 순위','기업가치 순',h,'🏢')+maCard()+(mySubsCard()||'')+
+    card('기업 관계','지분 투자',
+      '<div class="mini" style="margin-bottom:8px">상위 기업의 지분을 사면 배당과 시세차익을 노릴 수 있습니다.</div>'+
+      (function(){
+        var t='';
+        CORPS.slice(0,10).forEach(function(c,i){
+          var mine=(S.corps&&S.corps[String(i)])||{amt:0};
+          t+='<div class="item"><div class="body"><div class="t">'+esc(c.name)+' <span class="tag">'+esc(c.sector)+'</span></div>'+
+            '<div class="d">기업가치 '+short(c.cap)+(num(mine.amt)>0?' · 내 지분 '+short(mine.amt):'')+'</div></div>'+
+            '<div class="r"><button class="btn xs" data-act="corpInvestSheet" data-i="'+i+'">투자</button></div></div>';
+        });
+        return t;
+      })(),'🤝');
+}
+/* ---------------- M&A 시트 ---------------- */
+ACT.sheetMA=function(el){
+  var i=Number(el.getAttribute('data-i')), c=CORPS[i]; if(!c) return;
+  var owned=hasSub(i), spy=(S.spy||{})[String(i)];
+  var price=spy?Math.round(acqBasePrice(c)*0.85):acqBasePrice(c);
+  var div=Math.round(num(c.cap)*0.003*(spy&&spy.good?1.5:1));
+  var h='<h3>🏢 '+esc(c.name)+'</h3><p class="lead">'+esc(c.sector)+' · 대표 '+esc(c.owner)+' · 기업가치 '+short(c.cap)+'</p>';
+  if(owned){
+    h+=infoRow('계열사 편입일',dateFull(num(owned.day)));
+    h+=infoRow('인수 금액',wonShort(owned.buy));
+    h+=infoRow('현재 가치',wonShort(owned.value),'pos');
+    h+=infoRow('월 배당',wonShort(owned.div)+'/월','pos');
+    h+='<div class="note good" style="margin-top:8px"><span class="ic">🏢</span><div>계열사 배당은 매달 자동으로 들어오고 가치는 재계 순위에 잡힙니다.</div></div>';
+    h+='<button class="btn danger full" data-act="sellSub" data-i="'+i+'" style="margin-top:10px">계열사 매각 (+'+wonShort(Math.round(num(owned.value)*0.98))+')</button>';
+  } else {
+    h+=infoRow('인수가 (지배지분 50%)',wonShort(price),num(S.cash)>=price?'pos':'neg');
+    h+=infoRow('예상 월 배당',wonShort(div)+'/월','pos');
+    if(spy){
+      h+='<div class="note" style="margin-top:8px"><span class="ic">🕵️</span><div><b>약점</b> — '+esc(spy.weak)+(spy.good?'<br><b>호재</b> — '+esc(spy.good):'')+'<br><span class="mini">첩보로 인수가 15% 할인</span></div></div>';
+    } else {
+      h+='<div class="note warn" style="margin-top:8px"><span class="ic">🕵️</span><div>첩보 없이 인수하면 <b>15% 비싸게</b> 삽니다. 첩보 비용 '+short(spyCost(c))+'원.</div></div>';
+    }
+    h+='<button class="btn full" data-act="spyCorp" data-i="'+i+'" style="margin-top:8px">🕵️ 첩보 ('+wonShort(spyCost(c))+')</button>';
+    h+='<button class="btn pri full" data-act="acquire" data-i="'+i+'" style="margin-top:6px">🏢 기업 인수 ('+wonShort(price)+')</button>';
+    if((S.subs||[]).length>=SUBS_MAX) h+='<div class="mini" style="margin-top:6px">계열사가 '+SUBS_MAX+'개로 가득 찼습니다 — 하나를 매각해야 합니다.</div>';
+  }
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
+  openSheet(h);
+};
+ACT.spyCorp=function(el){
+  var i=Number(el.getAttribute('data-i')), c=CORPS[i]; if(!c) return;
+  var cost=spyCost(c);
+  if(num(S.cash)<cost) return toast('첩보 비용 '+wonShort(cost)+' 부족','bad');
+  S.cash-=cost;
+  S.spy=S.spy||{};
+  var n=spyNote();
+  S.spy[String(i)]={day:S.day,weak:n.weak,good:n.good};
+  news(c.name+' 첩보 확보 — '+(n.good?'내부 호재 포착':'약점 확인')+' (적정 인수가 15% 할인)','good');
+  toast('첩보 완료 — 인수가 15% 할인','good');
+  save(true); render(); ACT.sheetMA(el);
+};
+ACT.acquire=function(el){
+  var i=Number(el.getAttribute('data-i')), c=CORPS[i]; if(!c) return;
+  if(hasSub(i)) return toast('이미 계열사입니다','info');
+  if((S.subs||[]).length>=SUBS_MAX) return toast('계열사는 최대 '+SUBS_MAX+'개입니다','bad');
+  var spy=(S.spy||{})[String(i)];
+  var price=spy?Math.round(acqBasePrice(c)*0.85):acqBasePrice(c);
+  if(num(S.cash)<price) return toast('현금 부족 — '+wonShort(price)+' 필요','bad');
+  S.cash-=price;
+  var div=Math.round(num(c.cap)*0.003*(spy&&spy.good?1.5:1));
+  S.subs=S.subs||[];
+  S.subs.push({i:i,name:c.name,sector:c.sector,cap:num(c.cap),value:Math.round(num(c.cap)*0.55),buy:price,div:div,day:S.day});
+  news(c.name+' 인수 완료 — '+wonShort(price)+'원 · 월 배당 '+short(div)+'원 · 재계 순위 '+(myCorpRank()||'-')+'위','good');
+  save(true); render(); ACT.sheetMA(el);
+};
+ACT.sellSub=function(el){
+  var i=Number(el.getAttribute('data-i')), sub=hasSub(i);
+  if(!sub) return toast('계열사가 아닙니다','info');
+  var back=Math.round(num(sub.value)*0.98);
+  S.cash+=back;
+  S.subs=(S.subs||[]).filter(function(x){ return String(x.i)!==String(i); });
+  news(sub.name+' 계열사 매각 +'+short(back)+'원','info');
+  save(true); render(); closeSheet();
 };
 
 /* =========================================================================
