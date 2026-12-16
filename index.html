@@ -595,6 +595,48 @@ main{flex:1 1 auto;padding:0 14px calc(168px + env(safe-area-inset-bottom));min-
   .dg-offers{grid-template-columns:1fr}
 }
 
+
+/* ============ v1.6 소개팅 · 성향 · 선물 의상 ============ */
+.v16-filters{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding:1px 0 6px;margin:0 -2px}
+.v16-filters::-webkit-scrollbar{display:none}
+.v16-fchip{flex:0 0 auto;height:29px;padding:0 10px;border-radius:99px;font-size:11.5px;font-weight:700;background:var(--card2);border:1px solid var(--line);color:var(--ink2);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.v16-fchip.on{background:var(--slate);color:#fff;border-color:var(--slate)}
+.v16-fchip .n{font-size:10px;opacity:.7}
+.v16-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.v16-poolbar{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.v16-refresh{width:100%}
+.matchcard .mc-photo{position:relative;flex:0 0 74px;width:74px;height:92px;border-radius:11px;overflow:hidden;background:var(--card3)}
+.matchcard .mc-photo .mc-img{width:100%;height:100%;border-radius:0;display:block;object-fit:cover}
+.v16-grade{position:absolute;left:4px;top:4px;padding:1px 5px;border-radius:6px;font-size:9px;font-weight:800;background:rgba(8,14,18,.78);color:#fff;backdrop-filter:blur(6px)}
+.v16-grade.g-SS{background:linear-gradient(135deg,#d4a24a,#f1d28b);color:#1c1408}
+.v16-grade.g-S{background:rgba(212,162,74,.92);color:#1c1408}
+.v16-grade.g-A{background:rgba(47,111,179,.9);color:#fff}
+.mc-age{font-size:10.5px;color:var(--muted);font-weight:600}
+.mc-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:1px}
+.mc-tags .tag{font-size:9px;padding:1px 5px}
+.mc-quote{font-size:10px;color:var(--ink2);line-height:1.35;font-style:italic}
+.v16card .btn-row{margin-top:3px}
+.v16locked{opacity:.86;border:1px dashed var(--line2)}
+.v16-photo{position:relative;flex:0 0 54px;width:54px;height:54px;border-radius:14px;overflow:hidden;background:var(--card3);display:block}
+.v16-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.v16-photo.big{flex:0 0 88px;width:88px;height:88px;border-radius:18px}
+.v16-photo .of-tag{position:absolute;left:0;right:0;bottom:0;padding:2px 3px;font-size:8px;font-weight:800;text-align:center;background:rgba(8,14,18,.78);color:#fff;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v16-photo.of-knit{box-shadow:0 0 0 2px rgba(214,178,140,.85),0 6px 18px rgba(214,178,140,.25)}
+.v16-photo.of-trench{box-shadow:0 0 0 2px rgba(190,150,95,.9),0 6px 18px rgba(190,150,95,.3)}
+.v16-photo.of-dress{box-shadow:0 0 0 2px rgba(232,120,150,.85),0 6px 18px rgba(232,120,150,.3)}
+.v16-photo.of-lux{box-shadow:0 0 0 2px rgba(224,178,99,.95),0 6px 20px rgba(224,178,99,.4)}
+.v16-photo.of-lux::after{content:'';position:absolute;inset:0;background:linear-gradient(140deg,rgba(224,178,99,.22),transparent 45%);pointer-events:none}
+.v16-detail{display:flex;gap:12px;align-items:flex-start}
+.v16d-photo{flex:0 0 96px;width:96px;height:116px;border-radius:16px}
+.v16d-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.v16-outfit-now,.v16-gift-result{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:13px;background:var(--card2);margin-bottom:8px}
+.v16-talk{border-radius:14px;background:var(--card2);border:1px solid var(--line);padding:10px 11px;margin:8px 0}
+.v16-talk-q{font-size:12.5px;font-weight:800;line-height:1.4;margin-bottom:6px}
+.v16-talk .btn{width:100%;height:auto;min-height:32px;padding:6px 9px;margin-top:5px;white-space:normal;text-align:left;line-height:1.35;justify-content:flex-start}
+.v16-synergy{display:flex;align-items:flex-start;gap:7px;padding:8px 10px;border-radius:12px;background:var(--em-dim);font-size:11px;line-height:1.45;margin:6px 0}
+.v16-wear-note{font-size:10.5px;color:var(--ink2);margin:4px 0 2px;line-height:1.45}
+@media (max-width:360px){ .v16-fchip{font-size:10.5px;padding:0 8px} }
+
 </style>
 </head>
 <body>
@@ -611,8 +653,8 @@ main{flex:1 1 auto;padding:0 14px calc(168px + env(safe-area-inset-bottom));min-
    리얼 인생 타이쿤 v1.0 REAL — core utilities
    ========================================================================= */
 'use strict';
-var APP_VER='v1.5 REAL';
-var SAVE_VERSION=4;
+var APP_VER='v1.6 REAL';
+var SAVE_VERSION=5;
 var KEY_AUTO='rlt_save_auto', KEY_SLOT='rlt_slot_', KEY_UI='rlt_ui', KEY_MP='rlt_mp_room', KEY_META='rlt_meta';
 var START_Y=2026, START_M=3, START_D=2;   /* 2026-03-02 (월) 고1 입학 */
 var DAY_MS=86400000;
@@ -788,14 +830,28 @@ var DATE_GRADES=[
   {id:'A', name:'A급', img:'avatars/date_a.jpg', needLook:58, needIncome:2800000, needCar:2, needHome:3, icon:'🌸',
    desc:'눈에 띄게 예쁘고 세련됨. 외모·직업·차를 다 본다.', base:0.32},
   {id:'S', name:'S급', img:'avatars/date_s.jpg', needLook:72, needIncome:4500000, needCar:7, needHome:5, icon:'💎',
-   desc:'모델급 비주얼. 상위 1% 스펙이 아니면 만나기 어렵다.', base:0.12}
+   desc:'모델급 비주얼. 상위 1% 스펙이 아니면 만나기 어렵다.', base:0.12},
+  {id:'SS', name:'SS급', img:'avatars/dating_sua.jpg', needLook:85, needIncome:7000000, needCar:9, needHome:8, icon:'👑',
+   desc:'숨겨진 최상위 — 모든 조건이 완벽해야 주선된다.', base:0.06}
 ];
 function gradeDef(id){ for(var i=0;i<DATE_GRADES.length;i++) if(DATE_GRADES[i].id===id) return DATE_GRADES[i]; return DATE_GRADES[0]; }
 var DATE_COURSES=[
-  {id:'cafe',  name:'카페·산책',        cost:30000,  love:5,  icon:'☕', note:'가볍게 첫 만남'},
-  {id:'food',  name:'맛집·와인바',      cost:120000, love:9,  icon:'🍷', note:'무난한 데이트'},
-  {id:'drive', name:'드라이브',         cost:80000,  love:11, icon:'🚗', note:'차가 있어야 가능'},
-  {id:'fine',  name:'파인다이닝·호텔 라운지', cost:350000, love:16, icon:'🍽️', note:'A·S급은 이 정도는 되어야'}
+  {id:'cafe',  name:'카페·산책',        cost:30000,  love:5,  icon:'☕', note:'가볍게 첫 만남',
+   fit:{homey:1.6, luxury:0.5, career:0.8, artsy:1.3, celebrity:0.8}},
+  {id:'food',  name:'맛집·와인바',      cost:120000, love:9,  icon:'🍷', note:'무난한 데이트',
+   fit:{homey:1.3, luxury:1.2, career:1.0, artsy:1.0, celebrity:1.1}},
+  {id:'drive', name:'드라이브',         cost:80000,  love:11, icon:'🚗', note:'차가 있어야 가능',
+   fit:{homey:0.7, luxury:1.5, career:1.0, artsy:1.2, celebrity:1.3}},
+  {id:'fine',  name:'파인다이닝·호텔 라운지', cost:350000, love:16, icon:'🍽️', note:'A·S급은 이 정도는 되어야',
+   fit:{homey:0.6, luxury:1.9, career:1.2, artsy:1.0, celebrity:1.5}},
+  {id:'cook',  name:'홈쿡·집밥 데이트',  cost:40000,  love:8,  icon:'🍲', note:'집에서 함께 요리',
+   fit:{homey:2.0, luxury:0.4, career:0.7, artsy:1.0, celebrity:0.5}},
+  {id:'exhibit', name:'전시·감성 카페',  cost:60000,  love:8,  icon:'🎨', note:'전시 보고 커피 한잔',
+   fit:{homey:1.0, luxury:1.0, career:0.8, artsy:2.0, celebrity:0.9}},
+  {id:'hotplace', name:'핫플·루프탑',    cost:150000, love:10, icon:'📸', note:'핫한 곳에서 인증샷',
+   fit:{homey:0.5, luxury:1.3, career:0.8, artsy:1.0, celebrity:2.0}},
+  {id:'study', name:'북카페·세미나',     cost:50000,  love:7,  icon:'📚', note:'함께 배우고 이야기 나누기',
+   fit:{homey:1.0, luxury:0.7, career:2.0, artsy:0.9, celebrity:0.6}}
 ];
 function courseDef(id){ for(var i=0;i<DATE_COURSES.length;i++) if(DATE_COURSES[i].id===id) return DATE_COURSES[i]; return DATE_COURSES[0]; }
 
@@ -1725,6 +1781,303 @@ var V15_BIZ_KEYWORDS={
 var DG_TEMP_START=36.5;
 
 /* =========================================================================
+   DATA 6 — v1.6 REAL · 💘 소개팅 20인 풀 · 🎭 성향 5종 · 💖 선호 카테고리 · 👗 선물 의상
+   ========================================================================= */
+
+/* ---------------- 성향 5종 ---------------- */
+var V16_PERS=[
+  {id:'homey', icon:'🏠', name:'실속·가정형', short:'가정형', tag:'집밥·알뜰·안정',
+   desc:'화려함보다 둘이 알콩달콩 챙기는 일상을 좋아합니다.',
+   likes:'홈쿡·카페·산책·집밥', hates:'과시성 소비·편의점 데이트',
+   marriage:'생활비 -15% · 매일 멘탈/피로 추가 회복',
+   marriageShort:'생활비 -15% · 매일 회복'},
+  {id:'luxury', icon:'💎', name:'럭셔리·화려형', short:'럭셔리형', tag:'명품·기념일·파인다이닝',
+   desc:'제대로 된 곳에서 제대로 대접받는 걸 좋아합니다.',
+   likes:'파인다이닝·드라이브·명품 선물', hates:'가성비 산책 반복·편의점',
+   marriage:'인맥·인지도 매달 상승 · 사교 보너스',
+   marriageShort:'인맥·인지도 매달 상승'},
+  {id:'career', icon:'💼', name:'커리어·야망형', short:'커리어형', tag:'성장·스펙·사업',
+   desc:'자기 계발과 성취를 사랑합니다. 서로의 목표를 응원해요.',
+   likes:'북카페·세미나·성장 이야기', hates:'무계획·시간 낭비',
+   marriage:'내 사업 순익 +8% · 스펙/성과 보너스',
+   marriageShort:'사업 순익 +8% · 스펙 보너스'},
+  {id:'artsy', icon:'🎨', name:'감성·자유형', short:'감성형', tag:'전시·커피·자유',
+   desc:'감각과 분위기를 중시합니다. 틀에 박힌 데이트는 싫어요.',
+   likes:'전시·감성 카페·취미', hates:'뻔한 코스 반복·핫플',
+   marriage:'멘탈 회복 · 크리에이티브/부업 보너스',
+   marriageShort:'멘탈 회복 · 크리에이티브 부업'},
+  {id:'celebrity', icon:'✨', name:'인싸·셀럽형', short:'셀럽형', tag:'핫플·SNS·파티',
+   desc:'핫한 곳, 많은 사람, 사진이 있는 하루를 좋아합니다.',
+   likes:'핫플·루프탑·SNS 인증', hates:'집에만 있기·조용한 데이트',
+   marriage:'인지도 대폭 상승 · 파파라치/협찬 수익',
+   marriageShort:'인지도 대폭 상승 · 협찬 수익'}
+];
+function persDef(id){
+  for(var i=0;i<V16_PERS.length;i++) if(V16_PERS[i].id===id) return V16_PERS[i];
+  return V16_PERS[0];
+}
+function v16PersIds(){ return ['homey','luxury','career','artsy','celebrity']; }
+
+/* ---------------- 상대가 원하는 타입 (선호 카테고리) ---------------- */
+var V16_WANTS=[
+  {id:'look',    icon:'😍', name:'외모·비주얼 중시', short:'비주얼파', desc:'돈·스펙은 상관없어요. 얼굴이 첫 번째!'},
+  {id:'wealth',  icon:'💸', name:'재력·드라이브 중시', short:'재력파', desc:'경제력과 차를 봅니다. 드라이브·명품이 기본!'},
+  {id:'spec',    icon:'🎓', name:'스펙·직업 중시',   short:'스펙파', desc:'학벌·스펙·직업이 맞아야 대화가 통해요.'},
+  {id:'sincere', icon:'💖', name:'성실·진심 중시',   short:'진심파', desc:'조건보다 마음. 꾸준한 데이트와 대화가 무기!'},
+  {id:'all',     icon:'👑', name:'육각형 완벽주의', short:'육각형', desc:'외모·재력·스펙 전부 높은 상위 0.1%의 기준.'}
+];
+function wantDef(id){
+  for(var i=0;i<V16_WANTS.length;i++) if(V16_WANTS[i].id===id) return V16_WANTS[i];
+  return V16_WANTS[3];
+}
+/* 선호 카테고리별 가중치 — 어떤 조건을 얼마나 비중 있게 보는지 */
+var V16_WANT_W={
+  look:    {look:60, income:6,  car:6,  home:4,  spec:4,  nw:12},
+  wealth:  {look:8,  income:22, car:24, home:10, spec:6,  nw:30},
+  spec:    {look:8,  income:20, car:8,  home:8,  spec:46, nw:10},
+  sincere: {look:14, income:12, car:6,  home:6,  spec:6,  nw:6},
+  all:     {look:20, income:16, car:14, home:12, spec:18, nw:14}
+};
+/* 등급·선호별 기본 매칭 확률 (모든 조건 충족 시) */
+var V16_BASE={
+  look:    {C:0.64, B:0.54, A:0.44, S:0.32, SS:0.18},
+  wealth:  {C:0.62, B:0.50, A:0.38, S:0.26, SS:0.14},
+  spec:    {C:0.64, B:0.52, A:0.40, S:0.27, SS:0.15},
+  sincere: {C:0.80, B:0.68, A:0.56, S:0.42, SS:0.26},
+  all:     {S:0.22, SS:0.12}
+};
+
+/* ---------------- 선물 의상 4종 ---------------- */
+/* fit: 성향별 호감 배율(1.5~2.0 = 찰떡, 0.7~1.0 = 보통, 0.4~0.6 = 미지근) */
+var V16_OUTFITS=[
+  {id:'knit',   icon:'🧶', name:'데일리 니트',        price:80000,   tier:'C~B',
+   desc:'포근한 크림 니트에 청바지. 동네 카페 어디든 어울려요.',
+   fit:{homey:1.8, artsy:1.4, career:0.9, celebrity:0.7, luxury:0.4},
+   line:'네가 사준 데일리 니트 입고 나왔어, 어때? 포근해서 기분 좋아.', good:'우와, 이 니트 완전 내 스타일이야! 네가 사준 거라 더 좋다.'},
+  {id:'trench', icon:'🧥', name:'트렌치코트',        price:220000,  tier:'B~A',
+   desc:'가을이면 생각나는 클래식 트렌치코트.',
+   fit:{homey:1.1, artsy:1.4, career:1.7, celebrity:1.2, luxury:1.0},
+   line:'네가 사준 트렌치코트 입고 나왔어, 어때? 분위기 있어 보이지?', good:'오, 이 트렌치코트 진짜 잘 어울리지 않아? 역시 네가 고른 거야.'},
+  {id:'dress',  icon:'🌸', name:'로맨틱 원피스',      price:380000,  tier:'A',
+   desc:'약속 있는 날 입기 좋은 플로럴 원피스.',
+   fit:{homey:0.9, artsy:1.5, career:0.8, celebrity:1.6, luxury:1.6},
+   line:'네가 사준 로맨틱 원피스 입고 나왔어, 어때? 오늘 좀 특별해 보여?', good:'네가 사준 원피스 입었어… 오늘 거리에서 다들 쳐다보더라? 농담이고 네가 더 봐 줘.'},
+  {id:'lux',    icon:'💎', name:'하이엔드 명품 셋업', price:1800000, tier:'S',
+   desc:'백화점 명품관에서 고른 아이보리·골드 하이엔드 셋업.',
+   fit:{homey:0.6, artsy:1.0, career:1.3, celebrity:1.8, luxury:2.0},
+   line:'네가 사준 하이엔드 명품 셋업 입고 나왔어, 어때? 오늘 좀 자신 있어.', good:'세상에, 이 셋업 네가 사준 거야? 완전 시선 집중이야!'}
+];
+function outfitDef(id){
+  for(var i=0;i<V16_OUTFITS.length;i++) if(V16_OUTFITS[i].id===id) return V16_OUTFITS[i];
+  return null;
+}
+
+/* ---------------- 소개팅 20인 풀 (C·B·A·S + 히든 SS) ----------------
+   · grade = 시장 내 종합 인기 등급(만남의 난이도)일 뿐, 외모/경제력과 1:1이 아님
+   · look = 본인 외모 점수(0~100) / income = 본인 월소득 / ownCar·ownAsset = 본인 자산
+   · want = 상대가 원하는 타입 / pers = 성향 / need = 상대가 보는 조건(플레이어 기준)
+   · variants = 실제로 선물한 의상으로 갈아입은 실사 아바타 (주요 등급 대표 5인) */
+var V16_CHARS=[
+  /* ---------- C급 (4) ---------- */
+  {id:'haneul', name:'김하늘', age:23, grade:'C', job:'동네 카페 바리스타', area:'구리 아천동',
+   income:1900000, look:74, ownCar:'없음(버스·지하철)', ownAsset:'월세 원룸 · 저축 300만',
+   want:'sincere', pers:'homey',
+   tagline:'주말엔 집에서 파스타 해 먹는 게 제일 좋아요. 편하게 다가와 주세요.',
+   need:{look:20, income:900000}, img:'avatars/date_c.jpg',
+   variants:{knit:'avatars/v16_haneul_knit.jpg', trench:'avatars/v16_haneul_trench.jpg', dress:'avatars/v16_haneul_dress.jpg', lux:'avatars/v16_haneul_lux.jpg'}},
+  {id:'soovin', name:'오수빈', age:22, grade:'C', job:'무용학원 강사', area:'남양주 별내동',
+   income:1700000, look:92, ownCar:'없음', ownAsset:'부모님 집 · 저축 200만',
+   want:'look', pers:'artsy',
+   tagline:'돈은 제가 벌면 되니까요. 얼굴 보는 건 어쩔 수 없어요.',
+   need:{look:62}, img:'avatars/dating_soovin.jpg'},
+  {id:'dasom', name:'임다솜', age:25, grade:'C', job:'대형마트 캐셔 · 동네 맛집 인스타', area:'구리 수택동',
+   income:2050000, look:61, ownCar:'중고 모닝', ownAsset:'월세 · 저축 500만',
+   want:'sincere', pers:'celebrity',
+   tagline:'동네 맛집 계정 팔로워 1.2만! 같이 핫한 곳 가요.',
+   need:{look:15, income:800000}, img:'avatars/dating_dasom.jpg'},
+  {id:'chaeyoung', name:'이채영', age:24, grade:'C', job:'뷰티숍 직원', area:'남양주 다산동',
+   income:2300000, look:78, ownCar:'아반떼', ownAsset:'월세 · 저축 400만',
+   want:'wealth', pers:'luxury',
+   tagline:'제 남자는 차부터 봐요. 아반떼는 있어야 데이트하죠.',
+   need:{car:2, income:2200000, nw:5000000}, img:'avatars/dating_chaeyoung.jpg'},
+
+  /* ---------- B급 (5) ---------- */
+  {id:'yuna', name:'최유나', age:26, grade:'B', job:'초등학교 교사', area:'남양주 다산동',
+   income:3100000, look:66, ownCar:'아반떼', ownAsset:'오피스텔 전세 · 저축 2,000만',
+   want:'spec', pers:'homey',
+   tagline:'학벌·직업이 비슷해야 대화가 통하더라고요.',
+   need:{spec:26, income:2300000}, img:'avatars/date_b.jpg',
+   variants:{knit:'avatars/v16_yuna_knit.jpg', trench:'avatars/v16_yuna_trench.jpg', dress:'avatars/v16_yuna_dress.jpg', lux:'avatars/v16_yuna_lux.jpg'}},
+  {id:'sea', name:'박세아', age:25, grade:'B', job:'치과 위생사', area:'구리 인창동',
+   income:2900000, look:82, ownCar:'모닝', ownAsset:'월세 · 저축 800만',
+   want:'wealth', pers:'luxury',
+   tagline:'드라이브 좋아해요. 차는 K5 이상이면 좋겠어요.',
+   need:{car:3, income:2600000, nw:20000000}, img:'avatars/dating_sea.jpg'},
+  {id:'harin', name:'정하린', age:27, grade:'B', job:'마케팅 대리', area:'성수동',
+   income:3200000, look:71, ownCar:'없음', ownAsset:'월세 · 저축 1,500만',
+   want:'spec', pers:'career',
+   tagline:'같이 성장하는 사람이 좋아요. 야근은 서로 응원해요.',
+   need:{spec:32, income:2800000}, img:'avatars/dating_harin.jpg'},
+  {id:'jian', name:'강지안', age:24, grade:'B', job:'프리랜서 일러스트레이터', area:'홍대',
+   income:2500000, look:85, ownCar:'없음', ownAsset:'월세 · 저축 600만',
+   want:'sincere', pers:'artsy',
+   tagline:'조건보다 감성과 진심이 좋아요. 전시 같이 가실 분.',
+   need:{look:20, income:800000}, img:'avatars/dating_jian.jpg'},
+  {id:'chaewon', name:'윤채원', age:28, grade:'B', job:'간호사', area:'노원',
+   income:3600000, look:68, ownCar:'아반떼', ownAsset:'월세 · 저축 2,500만',
+   want:'sincere', pers:'homey',
+   tagline:'교대 근무라 힘들지만, 만나면 집밥 해 줄게요.',
+   need:{look:20, income:1000000}, img:'avatars/dating_chaewon.jpg'},
+
+  /* ---------- A급 (4) ---------- */
+  {id:'seoa', name:'이서아', age:26, grade:'A', job:'대기업 비서실', area:'광화문',
+   income:4800000, look:84, ownCar:'BMW 3시리즈', ownAsset:'오피스텔 전세 · 저축 4,000만',
+   want:'spec', pers:'career',
+   tagline:'품격 있는 분이 좋아요. 직업이랑 스펙이 기본이에요.',
+   need:{spec:50, income:4000000}, img:'avatars/date_a.jpg',
+   variants:{knit:'avatars/v16_seoa_knit.jpg', trench:'avatars/v16_seoa_trench.jpg', dress:'avatars/v16_seoa_dress.jpg', lux:'avatars/v16_seoa_lux.jpg'}},
+  {id:'yurim', name:'송유림', age:27, grade:'A', job:'약사', area:'분당',
+   income:6400000, look:76, ownCar:'벤츠 C클래스', ownAsset:'아파트 전세 · 저축 8,000만',
+   want:'wealth', pers:'homey',
+   tagline:'전 재산은 알뜰하게 모았어요. 경제 감각 있는 분이 좋아요.',
+   need:{income:3500000, nw:80000000}, img:'avatars/dating_yurim.jpg'},
+  {id:'jiwoo', name:'문지우', age:26, grade:'A', job:'항공 승무원', area:'잠실',
+   income:4300000, look:87, ownCar:'미니 쿠퍼', ownAsset:'오피스텔 · 저축 3,000만',
+   want:'look', pers:'luxury',
+   tagline:'비행 끝나며 거울 보는데, 옆에 잘생긴 남자가 서 있으면 좋겠어요.',
+   need:{look:76, income:2800000}, img:'avatars/dating_jiwoo.jpg'},
+  {id:'suji', name:'한수지', age:25, grade:'A', job:'인플루언서·쇼핑몰 모델', area:'청담',
+   income:5200000, look:94, ownCar:'포르쉐 마칸', ownAsset:'청담 오피스텔 · 저축 1.5억',
+   want:'wealth', pers:'celebrity',
+   tagline:'연애도 콘텐츠처럼 화려하게! 명품·드라이브 기본이죠.',
+   need:{income:5000000, car:6, nw:100000000}, img:'avatars/dating_suji.jpg'},
+
+  /* ---------- S급 (5) ---------- */
+  {id:'seohyun', name:'백서현', age:28, grade:'S', job:'성형외과 전문의', area:'압구정',
+   income:18500000, look:89, ownCar:'포르쉐 911', ownAsset:'압구정 아파트 · 저축 5억',
+   want:'look', pers:'career',
+   tagline:'돈은 제가 충분히 벌어요. 눈이 호강하는 남자가 좋습니다.',
+   need:{look:80, income:4000000}, img:'avatars/dating_seohyun.jpg'},
+  {id:'jia', name:'서지아', age:26, grade:'S', job:'재벌 2세 · 갤러리 운영', area:'한남동',
+   income:28000000, look:86, ownCar:'포르쉐 911·벤틀리', ownAsset:'한남동 펜트하우스 · 가문 자산',
+   want:'look', pers:'celebrity',
+   tagline:'집안에서는 맞춤형만 원하라는데, 전 얼굴이 최고예요.',
+   need:{look:80}, img:'avatars/date_s.jpg',
+   variants:{knit:'avatars/v16_jia_knit.jpg', trench:'avatars/v16_jia_trench.jpg', dress:'avatars/v16_jia_dress.jpg', lux:'avatars/v16_jia_lux.jpg'}},
+  {id:'ahyoung', name:'노아영', age:29, grade:'S', job:'대형 로펌 변호사', area:'서초',
+   income:10500000, look:80, ownCar:'제네시스 G80', ownAsset:'서초 아파트 · 저축 2억',
+   want:'spec', pers:'luxury',
+   tagline:'토론이 통하는 사람. 스펙과 커리어가 나란해야 해요.',
+   need:{spec:68, income:5500000, car:6}, img:'avatars/dating_ahyoung.jpg'},
+  {id:'yuharin', name:'유하린', age:27, grade:'S', job:'외국계 IB 애널리스트', area:'여의도',
+   income:14000000, look:82, ownCar:'아우디 A6', ownAsset:'여의도 오피스텔 · 저축 3억',
+   want:'all', pers:'career',
+   tagline:'외모도 스펙도 재력도… 같아야 대화가 되죠. 욕심나는 건 어쩔 수 없어요.',
+   need:{look:74, income:6000000, car:6, home:5, spec:62, nw:200000000}, img:'avatars/dating_yuharin.jpg'},
+  {id:'eunseo', name:'권은서', age:27, grade:'S', job:'배우', area:'성수동',
+   income:12000000, look:95, ownCar:'벤츠 S클래스', ownAsset:'성수동 주상복합 · 저축 5억',
+   want:'sincere', pers:'artsy',
+   tagline:'화려한 세상 살다 보니 진심이 제일 어렵더라고요. 조건은 안 봐요.',
+   need:{look:30, income:1500000}, img:'avatars/dating_eunseo.jpg'},
+
+  /* ---------- 히든 SS급 (2) ---------- */
+  {id:'sua', name:'차수아', age:27, grade:'SS', job:'천억대 가문 외동딸 · 미술관 관장', area:'한남동',
+   income:35000000, look:96, ownCar:'롤스로이스·포르쉐', ownAsset:'한남동 대저택 · 가문 자산 수천억',
+   want:'all', pers:'luxury',
+   tagline:'모든 게 갖춰진 분만이 제 옆에 설 수 있어요.',
+   need:{look:86, income:8000000, car:9, home:8, spec:60, nw:800000000}, img:'avatars/dating_sua.jpg',
+   variants:{knit:'avatars/v16_sua_knit.jpg', trench:'avatars/v16_sua_trench.jpg', dress:'avatars/v16_sua_dress.jpg', lux:'avatars/v16_sua_lux.jpg'}},
+  {id:'eunbyeol', name:'도은별', age:26, grade:'SS', job:'판교 테크 스타트업 CEO', area:'판교',
+   income:45000000, look:93, ownCar:'포르쉐·롤스로이스', ownAsset:'판교 펜트하우스 · 지분 수백억',
+   want:'all', pers:'career',
+   tagline:'외모도, 사업 감각도, 스펙도 — 육각형만 환영합니다.',
+   need:{look:80, income:8000000, car:8, home:8, spec:80, nw:800000000}, img:'avatars/dating_eunbyeol.jpg'}
+];
+
+/* ---------------- 성향별 톡 / 돌발 질문 ---------------- */
+var V16_TALKS={
+  homey:[
+    {q:'주말에 우리 뭐 할까?', opts:[
+      {t:'집에서 같이 파스타 해 먹자', love:9, reply:'진짜? 내가 토마토소스 만들게. 이런 소소한 게 제일 좋아.'},
+      {t:'백화점 명품관 구경 가자', love:1, reply:'으음… 사람 많고 비싸기만 하던데. 그냥 집이 편하지 않아?'},
+      {t:'각자 집에서 쉬자', love:-2, reply:'각자 쉬자고? 같이 쉬자는 줄 알았는데…'}]},
+    {q:'이번 달 생활비 좀 아껴야 하지 않을까?', opts:[
+      {t:'응, 장 봐서 집밥 해 먹자. 고생 많았어', love:8, reply:'알아줘서 고마워! 내가 알뜰하게 장 봐올게.'},
+      {t:'돈은 다음 달에 벌면 되지', love:-1, reply:'…그런 식이면 나중에 걱정돼.'},
+      {t:'그냥 배달 시켜 먹자', love:1, reply:'바쁘면 어쩔 수 없지. 다음엔 같이 해 먹자.'}]},
+    {q:'오늘 저녁 메뉴 추천해 줘!', opts:[
+      {t:'네가 해주는 김치찌개가 제일 맛있어', love:8, reply:'힘 좀 내 볼까~ 밥 두 공기 지어 놔!'},
+      {t:'아무거나 괜찮아', love:-1, reply:'아무거나가 제일 어렵다는 거 몰라?'},
+      {t:'파인다이닝 어때?', love:1, reply:'오늘은 집밥이 땡기는데… 다음에 가자.'}]}
+  ],
+  luxury:[
+    {q:'우리 100일 기념일인데 뭐 할까?', opts:[
+      {t:'파인다이닝 예약하고 선물도 준비했어', love:12, reply:'세상에, 진짜? 역시 눈치가 있어!'},
+      {t:'동네 산책하고 편의점에서 맥주 어때?', love:-3, reply:'…100일인데 편의점이요? 좀 아니지 않아?'},
+      {t:'그냥 집에서 라면 끓여 먹자', love:-3, reply:'라면? 기념일에? 농담이지?'}]},
+    {q:'요즘 눈에 띄는 가방이 있더라…', opts:[
+      {t:'갖고 싶으면 선물해 줄게, 같이 보러 가자', love:10, reply:'말만 해도 설레는데 직접 가자니… 좋아!'},
+      {t:'가방이 그렇게 많이 필요해?', love:-2, reply:'필요해서가 아니라 마음인 건데… 모르네.'},
+      {t:'인터넷에서 제일 싼 거 찾아보자', love:-2, reply:'으… 분위기가 확 깨진다.'}]},
+    {q:'이번 주말에 어디 데려가 줄 거야?', opts:[
+      {t:'호텔 라운지에서 와인 한잔 어때?', love:10, reply:'완벽한 선택! 분위기까지 챙기다니.'},
+      {t:'공원에서 벤치에 앉아 있자', love:-1, reply:'나쁘진 않은데… 좀 준비가 없어 보여.'},
+      {t:'집에서 넷플릭스 보자', love:1, reply:'가끔은 괜찮지. 근데 오늘은 특별한 게 좋아.'}]}
+  ],
+  career:[
+    {q:'나 요즘 창업 고민이 있어. 뭐가 좋을까?', opts:[
+      {t:'네가 잘하는 거부터 작게 시작해 봐. 내가 응원할게', love:10, reply:'고마워… 그런 말 해주는 사람이 제일 든든해.'},
+      {t:'사업은 위험해, 그냥 회사 다니지', love:-2, reply:'도전도 해보기 전에 포기하라는 건가…'},
+      {t:'돈 없으면 하지 마', love:-3, reply:'…그래서 고민 중이잖아.'}]},
+    {q:'이번 주에 자기계발 강의 들으러 갈 건데 같이 갈래?', opts:[
+      {t:'응, 나도 궁금해. 같이 배워보자', love:10, reply:'좋아! 서로 자극이 될 거 같아.'},
+      {t:'나 좀 쉬고 싶은데 혼자 갔다 와', love:-1, reply:'알겠어… 씁쓸하네.'},
+      {t:'그런 거 돈 아까워', love:-3, reply:'투자를 아까워하면 어떻게 해.'}]},
+    {q:'오늘 야근하면 늦을 것 같아…', opts:[
+      {t:'응, 힘내! 끝나고 나올 때 연락 줘, 데리러 갈게', love:9, reply:'와… 바쁠 텐데 고마워. 힘내서 마무리할게!'},
+      {t:'또 야근이야?', love:-2, reply:'나도 하기 싫어서 하는 건데…'},
+      {t:'알았어, 알아서 해', love:0, reply:'…그래, 알겠어.'}]}
+  ],
+  artsy:[
+    {q:'이번 주에 새 전시회 여는데 같이 갈래?', opts:[
+      {t:'좋아, 보고 근처 감성 카페도 가자', love:10, reply:'완전 콜! 너는 정말 센스가 있어.'},
+      {t:'전시가 뭐가 좋아? 카페나 가자', love:-1, reply:'전시도 좋은데… 아쉽네.'},
+      {t:'사람 많은 곳은 싫어', love:-1, reply:'그런데 이번 전시는 진짜 예뻐.'}]},
+    {q:'내가 그린 그림 한번 볼래?', opts:[
+      {t:'보고 싶어. 어떤 마음으로 그렸는지도 들려줘', love:10, reply:'정말? …사실 밤새 그렸어. 들어줘서 고마워.'},
+      {t:'그냥 예쁘면 된 거 아니야?', love:-1, reply:'그냥 예쁜 걸로만 보면 속상해.'},
+      {t:'그림을 돈으로 바꿔 봐', love:-2, reply:'…너랑은 조금 다르게 느껴지는 얘기네.'}]},
+    {q:'오늘은 어디로 가고 싶어?', opts:[
+      {t:'한강에서 자전거 타고 노을 보자', love:9, reply:'와, 지금 딱 그런 날이야!'},
+      {t:'사람 많은 핫플!', love:-1, reply:'웅성웅성한 데보다 둘만 조용히 다니고 싶었는데.'},
+      {t:'그냥 아무 데나 가자', love:-1, reply:'아무 데나면 나는 어디가 됐든 별로야.'}]}
+  ],
+  celebrity:[
+    {q:'오늘 성수동 새로 생긴 핫플 어때? 인스타에 올리고 싶어!', opts:[
+      {t:'웨이팅 내가 먼저 하고 있을게. 사진도 찍어 줄게!', love:10, reply:'대박! 최고 최고! 우리 인스타 같이 찍어!'},
+      {t:'집에서 쉬자', love:-2, reply:'핫플이 뜨는 날인데… 아쉽다.'},
+      {t:'사진은 좀 창피한데', love:-1, reply:'에이, 얼굴 괜찮으니까 찍자!'}]},
+    {q:'우리 관계 SNS에 올려도 돼?', opts:[
+      {t:'당연하지, 우리 멋지게 찍어서 올리자', love:10, reply:'꺄아, 좋아! 댓글 천 개 넘겠다!'},
+      {t:'굳이 올릴 필요 있나?', love:-2, reply:'숨겨야 할 사이라니 기분이 별로야.'},
+      {t:'아직은 좀 부담스러워', love:0, reply:'알겠어… 준비됐을 때 하자.'}]},
+    {q:'주말에 친구들 모임 있는데 같이 갈래?', opts:[
+      {t:'좋아, 내가 분위기 띄워볼게!', love:9, reply:'와, 완전 기대된다! 친구들에게 자랑해야지.'},
+      {t:'친구들 많은 데는 부담스러워', love:-1, reply:'하긴… 사람 많은 게 어색할 수 있지.'},
+      {t:'친구들이랑만 놀자고? 나 빼고?', love:-2, reply:'그런 뜻이 아니라… 같이 가자고 한 건데.'}]}
+  ]
+};
+
+/* ---------------- 성향별 데이트 반응 대사 ---------------- */
+var V16_DATE_REACT={
+  homey:{ great:['{course}이라니, 역시 나를 잘 알아! 다음엔 우리 집에서 집밥도 해 먹자.','완전 좋았어! 편안하고 알찬 데이트였어.'], good:['좋아, 같이 있으니까 편하다. 다음엔 뭐 할까?'], meh:['음… 나쁘진 않은데 살짝 아쉽다.'], bad:['…이런 데는 좀 부담스러워. 다음엔 동네에서 편하게 다녀요.']},
+  luxury:{ great:['{course}… 이 정도는 되어야 나를 대접받는 기분이 들어. 고마워!','완벽했어. 역시 분위기를 아는 사람이야.'], good:['괜찮았어. 다음엔 조금 더 특별한 걸로 부탁해.'], meh:['음… 나쁘진 않지만 뭔가 아쉽다.'], bad:['{course}은 좀 아니지… 나는 제대로 된 곳이 좋아.']},
+  career:{ great:['{course} 좋았어. 서로 자극이 되는 시간이었어.','이런 데이트 좋아! 나도 더 성장하고 싶어졌어.'], good:['괜찮은 시간이었어. 다음엔 더 의미 있는 걸 해보자.'], meh:['나쁘지 않은데… 시간이 좀 아깝게 느껴지네.'], bad:['{course}은 좀… 내가 원하는 방향은 아닌 것 같아.']},
+  artsy:{ great:['{course} 완전 내 취향이야! 오늘 감성 제대로 충전했어.','너는 분위기를 정말 잘 알아. 다음엔 전시도 같이 가자.'], good:['좋았어. 오늘 공기가 예뻤어.'], meh:['음… 뻔한 느낌이야. 다음엔 새로운 데 가자.'], bad:['{course}은 너무 뻔해… 나는 좀 더 특별한 게 좋아.']},
+  celebrity:{ great:['{course} 대박! 오늘 인스타에 올릴 사진 건졌다!','완전 핫하잖아! 역시 센스 있다니까.'], good:['좋아, 오늘 사진 몇 장 건졌지?'], meh:['괜찮긴 한데… 사진거리가 좀 없었다.'], bad:['{course}은 좀 심심해. 핫한 데 알지?']}
+};
+
+/* =========================================================================
    STATE
    ========================================================================= */
 var S=null;
@@ -1805,7 +2158,8 @@ function newState(g){
     car: c0,
     cars: c0?[c0]:[], activeCarId: c0?c0.id:null,
     wear:{clothes:'',shoes:'',watch:'',glasses:''},
-    family:{dating:null, married:false, spouse:null, kids:[], marriedDay:0, lastCoupleDay:0, divorceDay:null},
+    family:{dating:null, married:false, spouse:null, kids:[], marriedDay:0, lastCoupleDay:0, divorceDay:null,
+      pool:null, poolDay:-99, filter:'today', refreshDay:-99, refreshN:0, ssSeen:false},
     look:{base:g.look.base, bonus:0, care:{}, surg:[], healUntil:0, lastCare:0},
     health:{fat:18, cond:95, mental:78, sick:0},
     credit: Math.round(clamp(600+g.wealth.cash/250000, 600, 790)),
@@ -1891,6 +2245,7 @@ function migrate(o){
   if(s.family.lastCoupleDay===undefined) s.family.lastCoupleDay=num(s.family.marriedDay,0);
   if(s.family.divorceDay===undefined) s.family.divorceDay=null;
   if(s.family.spouse&&s.family.spouse.love===undefined) s.family.spouse.love=60;
+  if(typeof v16FixFamily==='function') v16FixFamily(s.family);
   s.biz=s.biz||[]; s.props=s.props||[]; s.loans=s.loans||[]; s.deposits=s.deposits||[];
   /* v1.3 — 지점·임원·R&D·세무 전략·IPO 상태 보정 */
   s.biz.forEach(function(b){
@@ -2065,6 +2420,11 @@ function bizPnL(b,actual){
   var pretax=gross-fee-rent-util-pay-retire-execPay;
   var tax=Math.max(0,pretax)*bizTaxRate(b);
   var net=pretax-tax;
+  /* v1.6 — 커리어·야망형 배우자: 내 사업 순익 +8% */
+  if(typeof v16SpouseSynergy==='function'&&S.biz&&S.biz.indexOf(b)>=0){
+    var synB=v16SpouseSynergy();
+    if(synB&&num(synB.bizMult,1)!==1) net=net*num(synB.bizMult,1);
+  }
   return {eco:eco, n:n, staff:staff, need:need, cap:cap, capMax:capMax,
     season:season, market:market, rating:clamp(num(b.rating,4.3),2,5), hp:clamp(num(b.hp,100),40,100),
     exMult:exMult, rndMult:rndMult, promo:promo, rnd:rndLv, byBranch:branchRevMult(n),
@@ -2097,6 +2457,8 @@ function seasonOf(id,m){
 }
 function flow(actual){
   var inc=[], out=[], living=livingBase();
+  var synF=(typeof v16SpouseSynergy==='function')?v16SpouseSynergy():null;
+  var lvM=(synF&&num(synF.livingMult,1)>0)?num(synF.livingMult,1):1;
   if(S.job){
     var worked=Math.min(DAYS_PER_MONTH, S.day-num(S.job.start)+1);
     var pay=Math.round(num(S.job.net)*(actual?clamp(worked/DAYS_PER_MONTH,0,1):1));
@@ -2118,16 +2480,19 @@ function flow(actual){
   if(S.pol&&S.pol.office) inc.push({id:'pol',k:polStep(S.pol.office).name+' 보수',v:polStep(S.pol.office).salary,tag:'정치'});
   if(S.family.married&&S.family.spouse&&S.family.spouse.income>0) inc.push({id:'sp',k:'배우자 소득',v:num(S.family.spouse.income),tag:'가족'});
   if(num(S.flags.sns)>0) inc.push({id:'sns',k:'SNS 협찬 수입',v:num(S.flags.sns),tag:'부업'});
+  /* v1.6 — 배우자 성향: 감성형 크리에이티브 부업 · 셀럽형 협찬/파파라치 수익 */
+  if(synF&&synF.creative>0) inc.push({id:'v16art',k:'크리에이티브 부업 수입',v:Math.round(200000+num(S.spec.rep)*5000),tag:'부업'});
+  if(synF&&synF.sponsor>0) inc.push({id:'v16cel',k:'협찬·파파라치 수익',v:Math.round(250000+num(S.spec.rep)*10000),tag:'부업'});
 
   if(num(S.home.rent)>0) out.push({id:'rent',k:'월세',v:num(S.home.rent),tag:'주거'});
   if(num(S.home.maint)>0) out.push({id:'maint',k:'관리비',v:num(S.home.maint),tag:'주거'});
-  out.push({id:'food',k:'식비',v:living.food,tag:'생활'});
-  out.push({id:'trans',k:'교통비',v:living.trans,tag:'생활'});
-  out.push({id:'phone',k:'통신비',v:living.phone,tag:'생활'});
-  out.push({id:'goods',k:'생필품·구독',v:living.goods,tag:'생활'});
-  out.push({id:'fun',k:'여가·소비',v:living.fun,tag:'생활'});
-  out.push({id:'beauty',k:'자기관리·미용',v:60000,tag:'생활'});
-  out.push({id:'ins',k:'실손·건강보험',v:living.ins,tag:'생활'});
+  out.push({id:'food',k:'식비',v:Math.round(living.food*lvM),tag:'생활'});
+  out.push({id:'trans',k:'교통비',v:Math.round(living.trans*lvM),tag:'생활'});
+  out.push({id:'phone',k:'통신비',v:Math.round(living.phone*lvM),tag:'생활'});
+  out.push({id:'goods',k:'생필품·구독',v:Math.round(living.goods*lvM),tag:'생활'});
+  out.push({id:'fun',k:'여가·소비',v:Math.round(living.fun*lvM),tag:'생활'});
+  out.push({id:'beauty',k:'자기관리·미용',v:Math.round(60000*lvM),tag:'생활'});
+  out.push({id:'ins',k:'실손·건강보험',v:Math.round(living.ins*lvM),tag:'생활'});
   out.push({id:'gift',k:'경조사비',v:actual?rint(0,300000):150000,tag:'사회'});
   var kc=kidsCost(); if(kc>0) out.push({id:'kid',k:'자녀 양육·교육',v:kc,tag:'가족'});
   var cs=childSupport(); if(cs>0) out.push({id:'csp',k:'자녀 양육비 (이혼)',v:cs,tag:'가족'});
@@ -2202,6 +2567,10 @@ function endOfDay(){
   else if(h.fat>=75) h.cond=clamp(h.cond-2,0,100);
   else h.cond=clamp(h.cond+0.6,0,100);
   h.mental=clamp(h.mental-0.4+(S.health.cond>70?0.2:0),0,100);
+  /* v1.6 — 배우자 성향 패시브: 가정형·감성형 매일 회복 */
+  var synE=(typeof v16SpouseSynergy==='function')?v16SpouseSynergy():null;
+  if(synE&&synE.dailyFat) h.fat=clamp(h.fat-num(synE.dailyFat),0,120);
+  if(synE&&synE.dailyMental) h.mental=clamp(h.mental+num(synE.dailyMental),0,100);
   if(h.mental<18&&chance(0.28)) burnout();
   if(h.sick>0) h.sick--;
   S.flags.overtime=0;
@@ -2347,6 +2716,8 @@ function settleMonth(){
     }
   }
   S.family.kids.forEach(function(kk){ kk.age=num(kk.age)+1/12; });
+  /* v1.6 — 결혼 성향별 패시브 월간 정산 */
+  if(typeof v16MonthlyTick==='function') v16MonthlyTick();
 
   checkSns();
   applyAuto();
@@ -3394,12 +3765,14 @@ var PARTNER_NAMES={
   C:['서연','지우','하은','민지','수빈'],
   B:['예린','다은','채원','유진','소희'],
   A:['아린','지아','서아','하린','윤서'],
-  S:['수아','채린','지안','은서','시은']
+  S:['수아','채린','지안','은서','시은'],
+  SS:['차수아','도은별']
 };
 function partnerIncome(g){
   if(g.id==='C') return rint(0,2000000);
   if(g.id==='B') return rint(1800000,3200000);
   if(g.id==='A') return rint(2800000,5000000);
+  if(g.id==='SS') return rint(20000000,50000000);
   return rint(4000000,9000000);
 }
 ACT.tryMatch=function(el){
@@ -3456,14 +3829,19 @@ ACT.propose=function(){
   if(!useLifeAP(1)) return;
   S.cash-=30000000;
   S.family.married=true;
-  S.family.spouse={name:d.name,grade:d.grade,income:d.income,love:d.love};
+  /* v1.6 — 성향·선호·착장·보유 의상까지 배우자로 승계 */
+  S.family.spouse=v16FixPartner({name:d.name,grade:d.grade,income:d.income,love:d.love,
+    charId:d.charId||null,pers:v16PersOf(d),want:v16WantOf(d),img:d.img||null,
+    outfit:d.outfit||null,owned:(d.owned||[]).slice(),meetDay:d.meetDay||S.day,
+    lastGiftDay:d.lastGiftDay,giftCount:d.giftCount,wearSaid:-99,outfitSaid:-99},true);
   S.family.marriedDay=S.day; S.family.lastCoupleDay=S.day; S.family.dating=null;
-  news(d.name+' 님과 결혼 — 결혼비용 3,000만 원','good');
+  var prSp=persDef(v16PersOf(S.family.spouse));
+  news(d.name+' 님과 결혼 — 결혼비용 3,000만 원 · '+prSp.icon+' '+prSp.name+' 시너지 시작 ('+prSp.marriageShort+')','good');
   save(true); render();
 };
 
 /* ---------------- 부부 · 이혼 ---------------- */
-var DIVORCE_ALIMONY={C:0,B:2000000,A:7000000,S:15000000};
+var DIVORCE_ALIMONY={C:0,B:2000000,A:7000000,S:15000000,SS:40000000};
 function divorceTerms(){
   var sp=S.family.spouse||{}, g=sp.grade||'C';
   var alimony=3000000+num(DIVORCE_ALIMONY[g]);
@@ -3480,9 +3858,11 @@ ACT.coupleDate=function(){
   if(!useLifeAP(1)) return;
   S.cash-=150000;
   S.health.mental=clamp(num(S.health.mental)+10,0,100);
-  S.family.spouse.love=clamp(num(S.family.spouse.love,60)+7,0,100);
+  var spC=S.family.spouse, gainC=7, ofC=v16OutfitOf(spC), outfitTxt='';
+  if(ofC){ gainC+=2; outfitTxt=' · '+ofC.icon+' '+ofC.name+' 입고 나옴'; }
+  spC.love=clamp(num(spC.love,60)+gainC,0,100);
   S.family.lastCoupleDay=S.day;
-  news(S.family.spouse.name+' 님과 외식 데이트 — 멘탈 +10 · 호감 +7','good');
+  news(spC.name+' 님과 외식 데이트'+(outfitTxt?' — '+outfitTxt:'')+' — 멘탈 +10 · 호감 +'+gainC,'good');
   save(true); render();
 };
 ACT.spouseAllowance=function(){
@@ -4393,35 +4773,46 @@ function matchPage(){
     '<button class="btn full" data-act="go" data-tab="love" data-sub="family" style="margin-top:6px">가족 탭에서 배우자 관리</button>'+
     '<div class="mini" style="margin-top:8px">이혼하면 다시 소개팅할 수 있습니다.</div>','💘'); }
   if(S.family.dating){
-    var d=S.family.dating, g=gradeDef(d.grade);
-    h+='<div class="profile-row"><img class="pv" src="'+g.img+'"><div><b>'+esc(d.name)+'</b> · '+g.name+
-      '<div class="mini">월소득 '+short(d.income)+' · 호감도 '+Math.round(num(d.love))+'/70</div></div></div>';
+    var d=S.family.dating, g=gradeDef(d.grade), pr=persDef(v16PersOf(d)), w=wantDef(v16WantOf(d));
+    h+=v16PartnerHeader(d);
     h+='<div class="prog"><i style="width:'+Math.round(num(d.love))+'%"></i></div>';
+    h+=v16OutfitNote(d);
     h+='<div class="btn-row" style="margin-top:8px"><button class="btn pri" style="flex:2" data-act="go" data-tab="love" data-sub="date">데이트 신청하기</button>'+
        '<button class="btn danger" style="flex:1" data-act="breakup">💔 헤어지기</button></div>';
-    return card('진행 중인 만남','',h,'💘');
+    return card('진행 중인 만남',esc(d.name)+' ♥'+Math.round(num(d.love)),h,'💘');
   }
-  h+='<div class="mini" style="margin-bottom:8px">내 매칭 점수 <b>'+myDateScore()+'</b> · 외모 '+lookScore()+'점 · 월수입 '+short(myIncome())+' · '+(S.car?esc(S.car.name):'뚜벅이')+'</div>';
-  DATE_GRADES.forEach(function(g){
-    var p=Math.round(matchChance(g)*100);
-    h+='<div class="matchcard"><img class="mc-img" src="'+g.img+'"><div class="mc-body">'+
-      '<div class="mc-top"><b>'+g.name+'</b><span class="tag '+(p>=50?'em':p>=20?'gold':'red')+'">매칭 '+p+'%</span></div>'+
-      '<div class="mc-desc">'+esc(g.desc)+'</div>'+
-      '<div class="mc-req">외모 '+g.needLook+' · 월수입 '+short(g.needIncome)+' · '+(g.needCar?carDef(CARS[g.needCar].id).name+' 이상':'차 무관')+' · '+homeDef(HOMES[g.needHome].id).name+' 이상</div>'+
-      '<button class="btn sm pri" data-act="tryMatch" data-id="'+g.id+'">매칭 시도 (1 AP)</button></div></div>';
-  });
-  return card('소개팅','C · B · A · S',h,'💘');
+  v16Family();
+  var key=v16FilterKey();
+  var rs=v16RefreshState();
+  h+='<div class="v16-top"><div class="mini">내 매칭 점수 <b>'+myDateScore()+'</b> · 외모 '+lookScore()+'점 · 월수입 '+short(myIncome())+' · 순자산 '+short(netWorth())+'</div></div>';
+  h+='<div class="v16-poolbar">';
+  h+='<button class="btn sm pri v16-refresh" data-act="refreshPool">🔄 새 인연 주선받기 '+(rs.freeLeft>0?'(오늘 무료 '+rs.freeLeft+'회)':'(주선비 '+short(rs.cost)+'원)')+'</button>';
+  h+='</div>';
+  h+=v16FilterChips();
+  h+='<div class="mini" style="margin-bottom:8px">'+esc(v16FilterIntro(key))+'</div>';
+  var list=v16FilterChars(key);
+  var todayIds={};
+  if(key!=='today'){ v16PoolChars().forEach(function(id){ todayIds[id]=1; }); }
+  if(key==='all'&&!v16SsUnlocked()) h+=v16LockedCard();
+  if(!list.length&&!(key==='all'&&!v16SsUnlocked())) h+='<div class="empty">조건에 맞는 인연이 없습니다.</div>';
+  list.forEach(function(ch){ h+=v16CharCard(ch,{today:key!=='today'&&!!todayIds[ch.id]}); });
+  if((key==='today'||key==='every')&&!v16SsUnlocked()){
+    h+='<div class="mini" style="margin-top:4px">👑 히든 SS급 — 매칭 점수 68 이상이면 주선됩니다 (현재 '+myDateScore()+').</div>';
+  }
+  h+='<div class="note" style="margin-top:8px"><span class="ic">💡</span><div>등급이 낮다고 못생기거나, 높다고 돈과 외모를 다 보는 건 아닙니다. 카테고리마다 보는 조건이 달라요 — 내 강점(외모·재력·스펙·진심)에 맞는 인연을 골라 공략하세요.</div></div>';
+  return card('소개팅','오늘의 인연 5명 · 전체 '+v16VisibleChars().length+'명',h,'💘');
 }
 function datePage(){
   var d=S.family.dating;
   if(!d&&S.family.married&&S.family.spouse){
-    var sp=S.family.spouse, sg=gradeDef(sp.grade), slv=Math.round(num(sp.love,60)), hh='';
-    hh+='<div class="profile-row"><img class="pv" src="'+sg.img+'"><div><b>'+esc(sp.name)+'</b> · '+sg.name+
-      ' <span class="tag '+(slv>=60?'em':slv>=30?'gold':'red')+'">♥ '+slv+'</span>'+
-      '<div class="mini">배우자와의 시간도 관리가 필요합니다</div></div></div>';
+    var sp=S.family.spouse, slv=Math.round(num(sp.love,60)), pr=persDef(v16PersOf(sp)), hh='';
+    hh+=v16PartnerHeader(sp);
     hh+='<div class="prog"><i style="width:'+clamp(slv,0,100)+'%"></i></div>';
+    hh+='<div class="v16-synergy"><span>'+pr.icon+'</span><div><b>배우자 시너지 · '+esc(pr.name)+'</b><br>'+esc(pr.marriage)+'</div></div>';
+    hh+=v16OutfitNote(sp);
+    hh+='<div class="btn-row" style="margin-top:8px"><button class="btn sm pri" style="flex:1" data-act="outfitShop">👗 옷 선물·갈아입히기</button></div>';
     hh+='<div class="item" style="margin-top:8px"><div class="body"><div class="t">🍷 부부 데이트·외식</div>'+
-      '<div class="d">15만 · 여가 1 AP · 멘탈 +10 · 호감 +7</div></div>'+
+      '<div class="d">15만 · 여가 1 AP · 멘탈 +10 · 호감 +7'+(sp.outfit?' (+2 착장 보너스)':'')+'</div></div>'+
       '<div class="r"><button class="btn sm pri" data-act="coupleDate">하기</button></div></div>';
     hh+='<div class="item"><div class="body"><div class="t">💝 배우자 용돈</div><div class="d">100만 · 호감 +8</div></div>'+
       '<div class="r"><button class="btn sm" data-act="spouseAllowance">주기</button></div></div>';
@@ -4430,20 +4821,26 @@ function datePage(){
   }
   if(!d) return card('데이트','','<div class="empty">먼저 소개팅으로 상대를 만나세요.</div>'+
     '<button class="btn pri full" data-act="go" data-tab="love" data-sub="match">소개팅 하러 가기</button>','🍷');
-  var g=gradeDef(d.grade), h='';
-  h+='<div class="profile-row"><img class="pv" src="'+g.img+'"><div><b>'+esc(d.name)+'</b> · '+g.name+
-    '<div class="mini">호감도 '+Math.round(num(d.love))+'/100</div></div></div>';
+  var pr=persDef(v16PersOf(d)), h='';
+  h+=v16PartnerHeader(d);
   h+='<div class="prog"><i style="width:'+Math.round(num(d.love))+'%"></i></div>';
-  DATE_COURSES.forEach(function(c){
-    var needCar=c.id==='drive'&&!S.car;
-    h+='<div class="item"><div class="body"><div class="t">'+c.icon+' '+c.name+'</div>'+
-      '<div class="d">'+short(c.cost)+' · 호감 +'+c.love+(needCar?' · 차 필요':'')+'</div></div>'+
-      '<div class="r"><button class="btn sm '+(needCar?'':'pri')+'" data-act="sheetDate" data-id="'+c.id+'">신청</button></div></div>';
-  });
+  h+='<div class="v16-wear-note">호감도 '+Math.round(num(d.love))+'/100 · 데이트 '+num(d.dateCount)+'회 · 성향 톡 '+num(d.talkCount)+'회</div>';
+  h+=v16OutfitNote(d);
+  h+='<div class="btn-row" style="margin-top:6px"><button class="btn sm pri" style="flex:1" data-act="outfitShop">👗 옷 선물·갈아입히기</button>';
+  if(d.charId) h+='<button class="btn sm" style="flex:1" data-act="charDetail" data-id="'+d.charId+'">프로필 보기</button>';
+  h+='</div>';
+  var tk=v16TodayTalk(d);
+  if(tk){
+    h+='<div class="v16-talk"><div class="v16-talk-q">💬 오늘의 성향 톡 <span class="tag blue">'+pr.icon+' '+esc(pr.short)+'</span><br>'+esc(tk.q)+'</div>';
+    tk.opts.forEach(function(o,i){ h+='<button class="btn sm" data-act="dateTalk" data-i="'+i+'">'+esc(o.t)+'</button>'; });
+    h+='<div class="mini" style="margin-top:4px">성향에 맞는 대답을 고르면 호감도가 크게 오릅니다 (하루 1회 · AP 소모 없음).</div></div>';
+  }
+  h+='<div class="inv-h">데이트 코스 <span>'+pr.icon+' '+esc(pr.name)+' 취향 반영</span></div>';
+  h+=v16DateCoursesHtml(d);
   if(num(d.love)>=70) h+='<button class="btn gold full" data-act="propose" style="margin-top:8px">💍 결혼하기 (3,000만)</button>';
-  else h+='<div class="note" style="margin-top:8px"><span class="ic">♥</span><div>호감도 70 이상이면 결혼할 수 있습니다. 상대 등급이 높을수록 비싼 코스를 원합니다.</div></div>';
+  else h+='<div class="note" style="margin-top:8px"><span class="ic">♥</span><div>호감도 70 이상이면 결혼할 수 있습니다. 성향에 맞는 데이트·톡·옷 선물로 호감도를 올리세요.</div></div>';
   h+='<button class="btn danger full" data-act="breakup" style="margin-top:8px">💔 관계 끝내기 (이별)</button>';
-  return card('데이트','',h,'🍷');
+  return card('데이트',esc(d.name)+' ♥'+Math.round(num(d.love)),h,'🍷');
 }
 function lookPage(){
   var g=lookGradeNow(), av=avatarInfo(), h='';
@@ -4473,14 +4870,16 @@ function familyPage(){
   if(S.family.married&&S.family.spouse){
     var sp=S.family.spouse, g=gradeDef(sp.grade), lv=Math.round(num(sp.love,60));
     var mon=Math.floor((S.day-num(S.family.marriedDay,0))/DAYS_PER_MONTH);
-    h+='<div class="profile-row"><img class="pv" src="'+g.img+'"><div><b>'+esc(sp.name)+'</b> · '+g.name+
-      ' <span class="tag '+(lv>=60?'em':lv>=30?'gold':'red')+'">♥ '+lv+'</span>'+
-      '<div class="mini">결혼 '+mon+'개월 · 배우자 월소득 '+short(sp.income)+'</div></div></div>';
+    var spr=persDef(v16PersOf(sp));
+    h+=v16PartnerHeader(sp);
     h+='<div class="prog"><i style="width:'+clamp(lv,0,100)+'%"></i></div>';
-    h+='<div class="mini" style="margin:2px 0 9px">호감도가 20 아래로 내려가면 배우자가 이혼을 요구합니다. 2달 넘게 부부 시간을 안 가지면 호감도가 떨어집니다.</div>';
+    h+='<div class="v16-synergy"><span>'+spr.icon+'</span><div><b>배우자 시너지 · '+esc(spr.name)+'</b><br>'+esc(spr.marriage)+'</div></div>';
+    h+=v16OutfitNote(sp);
+    h+='<div class="mini" style="margin:2px 0 9px">결혼 '+mon+'개월 · 배우자 월소득 '+short(sp.income)+' · 호감도가 20 아래로 내려가면 배우자가 이혼을 요구합니다.</div>';
     h+='<div class="btn-row"><button class="btn pri" style="flex:1" data-act="coupleDate">🍷 부부 데이트·외식</button>'+
-       '<button class="btn" style="flex:1" data-act="spouseAllowance">💝 용돈 주기</button></div>';
-    h+='<div class="mini" style="margin-top:6px">부부 데이트 15만 · 여가 1 AP → 멘탈 +10 · 호감 +7 / 용돈 100만 → 호감 +8</div>';
+       '<button class="btn" style="flex:1" data-act="spouseAllowance">💝 용돈 주기</button>'+
+       '<button class="btn" style="flex:1" data-act="outfitShop">👗 옷 선물</button></div>';
+    h+='<div class="mini" style="margin-top:6px">부부 데이트 15만 · 여가 1 AP → 멘탈 +10 · 호감 +7(+착장 보너스) / 용돈 100만 → 호감 +8</div>';
     h+='<div class="divider"></div>';
     if(S.family.kids.length){
       S.family.kids.forEach(function(k,i){
@@ -4582,7 +4981,7 @@ function savePage(){
   h+='<button class="btn full" data-act="sheetNew" style="margin-top:6px">새 인생 시작 (가챠)</button>';
   h+='<button class="btn danger full" data-act="sheetReset" style="margin-top:6px">전체 초기화</button>';
   h+='<div class="divider"></div>';
-  h+='<div class="note good"><span class="ic">🆕</span><div><b>v1.4 REAL</b> — 🚗 멀티 차고(여러 대 보유·골라 타기·개별 매각) · 👔 착장이 캐릭터 사진에 그대로 반영 · 📋 사업장 현안 결재와 직원·거래처·경쟁사 상호작용 · 🏛️ 직책별 정치 플레이(국정감사·예산·계파·재벌 회동·청문회, 대통령 국정 결재)를 추가했습니다.</div></div>';
+  h+='<div class="note good"><span class="ic">🆕</span><div><b>v1.6 REAL</b> — 💘 소개팅 20인 풀(외모·재력·스펙·진심·육각형 선호 카테고리 필터 + 오늘의 후보 5명·새 인연 주선) · 🎭 성향 5종(취향 데이트·성향 톡·결혼 패시브 시너지) · 👗 연인·배우자 옷 선물 & 실제 착장 반영을 추가했습니다.</div></div>';
   h+='<div class="mini" style="margin-top:10px">버전 '+APP_VER+' · 세이브 v'+SAVE_VERSION+' · localStorage(rlt_)</div>';
   return card('저장','슬롯 3개 + 자동',h,'💾');
 }
@@ -8441,6 +8840,665 @@ function rankPage(){
   h+=card('🕵️ 공작 타임라인','최근 기록 · 속보',v15LogList(),'🕵️');
   h+=maCard()+(mySubsCard()||'')+v15CorpInvestCard();
   return card('대한민국 재계 순위','싱글+멀티 실시간',h,'🏢');
+}
+
+/* =========================================================================
+   v1.6 REAL — 💘 소개팅 20인 풀 · 🎭 성향 5종 · 💖 선호 카테고리 · 👗 선물 의상 & 착장
+   ========================================================================= */
+
+/* ---------------- 상태 보정 / 마이그레이션 ---------------- */
+function v16FixPartner(p, spouse){
+  if(!p||typeof p!=='object') return p;
+  var ch=p.charId?v16CharById(p.charId):null;
+  if(!p.grade) p.grade=ch?ch.grade:'C';
+  if(!p.name) p.name=ch?ch.name:'지우';
+  if(!p.pers) p.pers=ch?ch.pers:'homey';
+  if(!p.want) p.want=ch?ch.want:'sincere';
+  if(p.outfit===undefined) p.outfit=null;
+  if(!p.owned||typeof p.owned.length!=='number') p.owned=[];
+  p.owned=p.owned.filter(function(id){ return !!outfitDef(id); });
+  if(p.outfit&&p.owned.indexOf(p.outfit)<0) p.outfit=null;
+  if(p.meetDay===undefined) p.meetDay=num(S&&S.day,0);
+  if(p.talkDay===undefined) p.talkDay=-99;
+  p.talkDay=num(p.talkDay,-99);
+  p.talkCount=num(p.talkCount,0);
+  p.dateCount=num(p.dateCount,0);
+  p.lastDateDay=num(p.lastDateDay,-99);
+  p.lastGiftDay=num(p.lastGiftDay,-99);
+  p.giftCount=num(p.giftCount,0);
+  p.lastCourse=p.lastCourse||'';
+  p.courseRepeat=num(p.courseRepeat,0);
+  p.outfitSaid=num(p.outfitSaid,-99);
+  p.wearSaid=num(p.wearSaid,-99);
+  if(p.income===undefined) p.income=ch?ch.income:0;
+  if(p.look===undefined) p.look=ch?ch.look:num(p.grade==='S'?80:60);
+  if(p.love===undefined) p.love=num(p.love,40);
+  p.love=clamp(num(p.love),0,100);
+  return p;
+}
+function v16FixFamily(f){
+  if(!f||typeof f!=='object') return f;
+  if(!f.pool||typeof f.pool.length!=='number') f.pool=[];
+  if(f.poolDay===undefined) f.poolDay=-99;
+  if(!f.filter) f.filter='today';
+  if(f.refreshDay===undefined) f.refreshDay=-99;
+  f.refreshN=num(f.refreshN,0);
+  if(f.ssSeen===undefined) f.ssSeen=false;
+  if(f.dating) v16FixPartner(f.dating,false);
+  if(f.spouse) v16FixPartner(f.spouse,true);
+  return f;
+}
+function v16Family(){
+  if(!S.family) S.family={dating:null,married:false,spouse:null,kids:[],marriedDay:0,lastCoupleDay:0,divorceDay:null};
+  return v16FixFamily(S.family);
+}
+
+/* ---------------- 캐릭터 조회 / 파트너 속성 ---------------- */
+function v16CharById(id){
+  if(!id) return null;
+  for(var i=0;i<V16_CHARS.length;i++) if(V16_CHARS[i].id===id) return V16_CHARS[i];
+  return null;
+}
+function v16GradeDef(id){ return gradeDef(id); }
+function v16ValidPers(id){ return v16PersIds().indexOf(id)>=0; }
+function v16PersOf(p){
+  if(!p) return 'homey';
+  var ch=p.charId?v16CharById(p.charId):null;
+  if(ch&&ch.pers) return ch.pers;
+  if(p.pers&&v16ValidPers(p.pers)) return p.pers;
+  return 'homey';
+}
+function v16WantOf(p){
+  if(!p) return 'sincere';
+  var ch=p.charId?v16CharById(p.charId):null;
+  if(ch&&ch.want) return ch.want;
+  if(p.want&&wantDef(p.want).id===p.want) return p.want;
+  return 'sincere';
+}
+function v16CharOfPartner(p){
+  if(!p) return null;
+  if(p.charId&&v16CharById(p.charId)) return v16CharById(p.charId);
+  return null;
+}
+function v16PartnerAge(p){
+  var ch=v16CharOfPartner(p);
+  return ch?ch.age:null;
+}
+function v16PartnerImg(p){
+  if(!p) return gradeDef('C').img;
+  var ch=v16CharOfPartner(p);
+  if(p.outfit&&ch&&ch.variants&&ch.variants[p.outfit]) return ch.variants[p.outfit];
+  if(ch) return ch.img;
+  if(p.img) return p.img;
+  return gradeDef(p.grade||'C').img;
+}
+function v16OutfitOf(p){ return (p&&p.outfit)?outfitDef(p.outfit):null; }
+function v16PhotoHtml(p, cls){
+  var of=v16OutfitOf(p);
+  var src=v16PartnerImg(p);
+  var h='<div class="v16-photo '+(cls||'')+(of?' of-'+of.id:'')+'">';
+  h+='<img src="'+src+'" alt="">';
+  if(of) h+='<span class="of-tag">'+of.icon+' '+esc(of.name)+'</span>';
+  return h+'</div>';
+}
+function v16WantTag(wantId){
+  var w=wantDef(wantId);
+  return '<span class="tag gold">'+w.icon+' '+esc(w.short)+'</span>';
+}
+function v16PersTag(persId){
+  var pr=persDef(persId);
+  return '<span class="tag blue">'+pr.icon+' '+esc(pr.short)+'</span>';
+}
+
+/* ---------------- 매칭 확률 (선호 카테고리별 가중 판정) ---------------- */
+var V16_NEED_DEFS=[
+  {key:'look',   label:'외모 점수', short:'외모', curId:'look'},
+  {key:'income', label:'월소득',   short:'소득', curId:'income'},
+  {key:'car',    label:'차량',     short:'차',   curId:'car'},
+  {key:'home',   label:'주거',     short:'집',   curId:'home'},
+  {key:'spec',   label:'스펙 점수', short:'스펙', curId:'spec'},
+  {key:'nw',     label:'순자산',   short:'자산', curId:'nw'}
+];
+function v16CharStats(){
+  return {look:lookScore(), income:myIncome(), car:activeCarRank(), home:homeRank(S.home.id), spec:specScore(), nw:netWorth()};
+}
+function v16NeedVal(key, v){
+  v=num(v);
+  if(key==='look') return Math.round(v)+'점';
+  if(key==='income') return short(v)+'원';
+  if(key==='nw') return short(v)+'원';
+  if(key==='car') return carDef(CARS[clamp(Math.round(v),0,CARS.length-1)].id).name;
+  if(key==='home') return homeDef(HOMES[clamp(Math.round(v),0,HOMES.length-1)].id).name;
+  if(key==='spec') return Math.round(v)+'점';
+  return String(v);
+}
+function v16NeedCurShort(key, st){
+  var v=num(st[key]);
+  if(key==='look') return Math.round(v)+'점';
+  if(key==='income') return short(v)+'원';
+  if(key==='nw') return short(v)+'원';
+  if(key==='car') return v<=0?'뚜벅이':carDef(CARS[clamp(Math.round(v),0,CARS.length-1)].id).name;
+  if(key==='home') return homeDef(HOMES[clamp(Math.round(v),0,HOMES.length-1)].id).name;
+  if(key==='spec') return Math.round(v)+'점';
+  return String(v);
+}
+function v16CharChanceParts(ch){
+  var stats=v16CharStats(), need=ch.need||{}, w=V16_WANT_W[ch.want]||V16_WANT_W.sincere;
+  var keys=[], sumW=0, acc=0, parts=[];
+  V16_NEED_DEFS.forEach(function(d){ if(num(need[d.key])>0) keys.push(d); });
+  keys.forEach(function(d){
+    var nv=num(need[d.key]), cv=num(stats[d.key]);
+    var ww=num(w[d.key],10); sumW+=ww;
+    var ok=cv>=nv;
+    var ratio=nv>0?cv/nv:1;
+    var sat=ok?(1+Math.min(0.25,(cv-nv)/nv*0.25)):clamp(ratio,0,1);
+    acc+=ww*sat;
+    parts.push({key:d.key, label:d.label, short:d.short, cur:cv, need:nv, ok:ok, ratio:ratio, weight:ww});
+  });
+  var s=sumW>0?acc/sumW:1;
+  var baseRow=V16_BASE[ch.want]||V16_BASE.sincere;
+  var base=num(baseRow[ch.grade],0.3);
+  var chc=clamp(base*Math.pow(Math.min(s,1.35),2),0.01,0.9);
+  return {chance:chc, s:s, base:base, parts:parts, sumW:sumW};
+}
+function matchChanceChar(ch){
+  if(!ch) return 0;
+  return v16CharChanceParts(ch).chance;
+}
+function matchFailReasonChar(ch){
+  var parts=v16CharChanceParts(ch).parts, worst=null;
+  for(var i=0;i<parts.length;i++){ if(!parts[i].ok){ if(!worst||parts[i].ratio<worst.ratio) worst=parts[i]; } }
+  if(!worst) return '조건 충족! 매칭 확률 '+Math.round(v16CharChanceParts(ch).chance*100)+'%';
+  var st=v16CharStats();
+  var w=wantDef(ch.want);
+  return w.icon+' '+w.short+' 기준: '+worst.label+' '+v16NeedVal(worst.key,worst.need)+' 필요 (현재 '+v16NeedCurShort(worst.key,st)+')';
+}
+function v16NeedSummary(ch, maxN){
+  maxN=maxN||3;
+  var parts=v16CharChanceParts(ch).parts;
+  parts=parts.slice().sort(function(a,b){ return b.weight-a.weight; });
+  var st=v16CharStats(), out=[];
+  for(var i=0;i<parts.length&&i<maxN;i++){
+    var x=parts[i];
+    out.push((x.ok?'✅':'⚠️')+esc(x.short)+' '+v16NeedVal(x.key,x.need));
+  }
+  if(parts.length>maxN) out.push('+'+(parts.length-maxN));
+  return out.join(' · ');
+}
+
+/* ---------------- 히든 SS / 오늘의 후보 5명 / 새 인연 주선 ---------------- */
+function v16SsUnlocked(){
+  if(!S||!S.family) return false;
+  var f=S.family;
+  if(f.ssSeen) return true;
+  if(f.dating&&f.dating.grade==='S') return true;
+  if(f.spouse&&(f.spouse.grade==='S'||f.spouse.grade==='SS')) return true;
+  return myDateScore()>=68;
+}
+function v16VisibleChars(){
+  return V16_CHARS.filter(function(c){ return c.grade!=='SS'||v16SsUnlocked(); });
+}
+function v16Shuffle(arr){
+  var a=arr.slice();
+  for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+function v16PickCategory(cats, w, used){
+  var list=cats.filter(function(c){ return c.want===w&&!used[c.id]; });
+  if(!list.length) return null;
+  var feas=[], chall=[];
+  list.forEach(function(c){ if(matchChanceChar(c)>=0.35) feas.push(c); else chall.push(c); });
+  var pool=(feas.length&&chall.length)?(chance(0.65)?feas:chall):(feas.length?feas:chall);
+  return pick(pool);
+}
+function v16GenPool(){
+  var f=v16Family();
+  var vis=v16VisibleChars(), used={}, picked=[];
+  function add(c){ if(c&&!used[c.id]){ used[c.id]=1; picked.push(c); } }
+  var shuffCats=v16Shuffle(['look','wealth','spec','sincere']);
+  for(var i=0;i<shuffCats.length&&picked.length<4;i++) add(v16PickCategory(vis,shuffCats[i],used));
+  /* 5번째: 육각형 카테고리(SS 해금 시 SS 포함) */
+  var alls=v16Shuffle(vis.filter(function(c){ return c.want==='all'&&!used[c.id]; }));
+  if(alls.length) add(pick(alls));
+  var rest=v16Shuffle(vis);
+  for(var k=0;k<rest.length&&picked.length<5;k++) add(rest[k]);
+  return picked.slice(0,5).map(function(c){ return c.id; });
+}
+function v16DailyPool(force){
+  var f=v16Family();
+  if(!force&&f.poolDay===S.day&&f.pool&&f.pool.length===5){
+    var ok=true;
+    for(var i=0;i<f.pool.length;i++){ if(!v16CharById(f.pool[i])) ok=false; }
+    if(ok) return f.pool;
+  }
+  f.pool=v16GenPool(); f.poolDay=S.day;
+  return f.pool;
+}
+function v16PoolChars(){ return v16DailyPool(); }
+function v16RefreshState(){
+  var f=v16Family();
+  var used=(f.refreshDay===S.day)?num(f.refreshN,0):0;
+  var freeLeft=Math.max(0,2-used);
+  return {used:used, freeLeft:freeLeft, cost:freeLeft>0?0:30000, freeMax:2};
+}
+function v16FilterKey(){ return (S.family&&S.family.filter)||'today'; }
+function v16FilterChars(key){
+  key=key||v16FilterKey();
+  var vis=v16VisibleChars();
+  if(key==='today'){
+    return v16DailyPool().map(function(id){ return v16CharById(id); }).filter(function(c){ return !!c; });
+  }
+  if(key==='every') return vis;
+  return vis.filter(function(c){ return c.want===key; });
+}
+function v16WantCount(wantId){
+  var n=0;
+  v16VisibleChars().forEach(function(c){ if(c.want===wantId) n++; });
+  return n;
+}
+
+/* ---------------- 소개팅 카드 / 상세 ---------------- */
+function v16CharCard(ch, opts){
+  opts=opts||{};
+  var p=Math.round(matchChanceChar(ch)*100);
+  var info=v16CharChanceParts(ch);
+  var w=wantDef(ch.want), g=gradeDef(ch.grade);
+  var h='<div class="matchcard v16card">';
+  h+='<div class="mc-photo"><img class="mc-img" src="'+ch.img+'" alt="">'+
+     '<span class="v16-grade g-'+ch.grade+'">'+g.icon+' '+ch.grade+'</span></div>';
+  h+='<div class="mc-body">';
+  h+='<div class="mc-top"><b>'+esc(ch.name)+'</b><span class="mc-age">만 '+ch.age+'세</span>'+
+     '<span class="tag '+(p>=50?'em':p>=20?'gold':'red')+'">매칭 '+p+'%</span></div>';
+  h+='<div class="mc-desc">'+esc(ch.job)+' · '+esc(ch.area)+' · 월 '+short(ch.income)+'</div>';
+  h+='<div class="mc-tags">'+v16WantTag(ch.want)+v16PersTag(ch.pers)+
+     '<span class="tag">외모 '+ch.look+'</span><span class="tag">'+g.name+'</span></div>';
+  h+='<div class="mc-quote">“'+esc(ch.tagline)+'”</div>';
+  h+='<div class="mc-req">'+esc(v16NeedSummary(ch,3))+'</div>';
+  h+='<div class="btn-row"><button class="btn sm" data-act="charDetail" data-id="'+ch.id+'">프로필</button>'+
+     '<button class="btn sm pri" data-act="tryMatch" data-id="'+ch.id+'">매칭 시도 (1 AP)</button>'+
+     (opts.today?'<span class="tag em" style="align-self:center">오늘의 추천</span>':'')+'</div>';
+  h+='</div></div>';
+  return h;
+}
+function v16LockedCard(){
+  return '<div class="matchcard v16locked"><div class="mc-photo" style="display:flex;align-items:center;justify-content:center;font-size:30px">👑</div>'+
+    '<div class="mc-body"><div class="mc-top"><b>???</b><span class="tag gold">히든 SS급</span></div>'+
+    '<div class="mc-desc">숨겨진 최상위 인연 2명이 있습니다.</div>'+
+    '<div class="mc-req">매칭 점수 68 이상이 되거나 S급과 인연이 닿으면 주선됩니다.</div></div></div>';
+}
+ACT.charDetail=function(el){
+  var ch=v16CharById(el.getAttribute('data-id'));
+  if(!ch) return;
+  var info=v16CharChanceParts(ch);
+  var w=wantDef(ch.want), pr=persDef(ch.pers), g=gradeDef(ch.grade);
+  var p=Math.round(info.chance*100);
+  var h='<h3>'+g.icon+' '+esc(ch.name)+' <span class="mini">만 '+ch.age+'세 · '+ch.grade+'급</span></h3>';
+  h+='<div class="v16-detail">';
+  h+='<div class="v16-photo big v16d-photo"><img src="'+ch.img+'" alt=""></div>';
+  h+='<div class="v16d-body">';
+  h+='<div class="mini">'+esc(ch.job)+' · '+esc(ch.area)+'</div>';
+  h+='<div class="mini">본인 월소득 <b>'+short(ch.income)+'원</b> · 본인 외모 <b>'+ch.look+'점</b></div>';
+  h+='<div class="mini">본인 차량 '+esc(ch.ownCar)+'</div>';
+  h+='<div class="mini">'+esc(ch.ownAsset)+'</div>';
+  h+='<div class="mc-tags" style="margin-top:4px">'+v16WantTag(ch.want)+v16PersTag(ch.pers)+'<span class="tag">'+g.name+'</span></div>';
+  h+='</div></div>';
+  h+='<div class="note" style="margin-top:8px"><span class="ic">'+w.icon+'</span><div><b>'+esc(w.name)+'</b> — '+esc(w.desc)+'<br>“'+esc(ch.tagline)+'”</div></div>';
+  h+='<div class="note" style="margin-top:6px"><span class="ic">'+pr.icon+'</span><div><b>'+esc(pr.name)+'</b> <span class="mini">('+esc(pr.tag)+')</span><br>'+esc(pr.desc)+
+     '<br><span class="mini">호감 포인트: '+esc(pr.likes)+'</span><br><span class="mini">비호감: '+esc(pr.hates)+'</span><br><span class="mini">결혼 시너지: '+esc(pr.marriage)+'</span></div></div>';
+  h+='<div class="divider"></div>';
+  h+='<div class="mini" style="font-weight:800;margin-bottom:4px">'+w.icon+' '+esc(w.name)+' — 상대가 보는 조건 (매칭 확률 <b>'+p+'%</b>)</div>';
+  info.parts.forEach(function(x){
+    h+='<div class="item" style="padding:7px 9px"><div class="body"><div class="t">'+esc(x.label)+' <span class="tag '+(x.ok?'em':'red')+'">'+(x.ok?'충족':'부족')+'</span></div>'+
+       '<div class="d">필요 '+esc(v16NeedVal(x.key,x.need))+' · 현재 '+esc(v16NeedCurShort(x.key,v16CharStats()))+'</div></div></div>';
+  });
+  if(info.parts.some(function(x){ return !x.ok; })){
+    h+='<div class="mini" style="margin-top:6px">'+esc(matchFailReasonChar(ch))+'</div>';
+  } else {
+    h+='<div class="note good" style="margin-top:6px"><span class="ic">✓</span><div>조건 충족! 매칭 확률 <b>'+p+'%</b></div></div>';
+  }
+  h+='<button class="btn pri full" data-act="tryMatch" data-id="'+ch.id+'" style="margin-top:10px">매칭 시도 (1 AP)</button>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
+  openSheet(h);
+};
+ACT.setDateFilter=function(el){
+  v16Family().filter=el.getAttribute('data-id')||'today';
+  save(true); render();
+};
+ACT.refreshPool=function(){
+  v16Family();
+  if(S.family.married) return toast('기혼입니다','bad');
+  if(S.family.dating) return toast('이미 만나는 사람이 있습니다','bad');
+  if(healBlock()) return;
+  var info=v16RefreshState();
+  if(info.freeLeft<=0){
+    if(num(S.cash)<info.cost) return toast('주선비 '+short(info.cost)+'원이 부족합니다','bad');
+    S.cash-=info.cost;
+  }
+  if(S.family.refreshDay!==S.day){ S.family.refreshDay=S.day; S.family.refreshN=0; }
+  S.family.refreshN=num(S.family.refreshN)+1;
+  v16DailyPool(true);
+  news('주선자 소개로 새로운 인연을 받았습니다'+(info.freeLeft<=0?' (주선비 '+short(info.cost)+'원)':'')+(info.freeLeft>0?' (오늘 무료 '+Math.max(0,info.freeLeft-1)+'회 남음)':''),'info');
+  toast('새로운 인연 5명을 주선받았습니다','good');
+  save(true); render();
+};
+
+/* ---------------- 파트너 생성 / 매칭 시도 ---------------- */
+function v16MakePartner(ch){
+  var p={charId:ch.id, name:ch.name, grade:ch.grade, love:rint(35,50), income:ch.income, look:ch.look,
+    pers:ch.pers, want:ch.want, img:ch.img, outfit:null, owned:[], meetDay:num(S&&S.day,0),
+    talkDay:-99, talkCount:0, dateCount:0, lastDateDay:-99, lastGiftDay:-99, giftCount:0,
+    lastCourse:'', courseRepeat:0, outfitSaid:-99, wearSaid:-99};
+  return v16FixPartner(p,false);
+}
+ACT.tryMatch=function(el){
+  var id=el.getAttribute('data-id');
+  var ch=v16CharById(id), g=null;
+  if(!ch){
+    if(id&&gradeDef(id).id===id) g=gradeDef(id);
+    if(!g) return;
+  }
+  if(S.family.dating) return toast('이미 만나는 사람이 있습니다','bad');
+  if(S.family.married) return toast('기혼입니다','bad');
+  if(healBlock()) return;
+  if(!useLifeAP(1)) return;
+  var p;
+  if(ch) p=matchChanceChar(ch);
+  else p=matchChance(g);
+  if(chance(p)){
+    if(ch){
+      S.family.dating=v16MakePartner(ch);
+      if(ch.grade==='SS') S.family.ssSeen=true;
+      news(ch.grade+'급 '+ch.name+' 님과 매칭 성공 ('+wantDef(ch.want).short+' · '+persDef(ch.pers).name+')','good');
+      openSheet('<h3>매칭 성공</h3><div class="v16-detail"><div class="v16-photo big v16d-photo"><img src="'+ch.img+'" alt=""></div><div class="v16d-body"><b>'+esc(ch.name)+'</b> · 만 '+ch.age+'세 · '+ch.grade+'급'+
+        '<div class="mini">'+esc(ch.job)+' · '+esc(ch.area)+'</div><div class="mc-tags">'+v16WantTag(ch.want)+v16PersTag(ch.pers)+'</div></div></div>'+
+        '<div class="note good" style="margin-top:10px"><span class="ic">♥</span><div>이제 <b>데이트·성향 톡·옷 선물</b>로 호감도를 올리세요. 70 이상이면 결혼할 수 있습니다.</div></div>'+
+        '<button class="btn pri full" data-act="go" data-tab="love" data-sub="date" style="margin-top:10px">데이트 하러 가기</button>');
+    } else {
+      var gn=pick(PARTNER_NAMES[g.id]||['지우']);
+      S.family.dating=v16FixPartner({grade:g.id,name:gn,love:rint(35,50),income:partnerIncome(g),look:g.needLook+rint(0,15),img:g.img},false);
+      news(g.name+' 매칭 성공 — '+S.family.dating.name+' 님','good');
+      openSheet('<h3>매칭 성공</h3><div class="note good" style="margin-top:10px"><span class="ic">♥</span><div>이제 <b>데이트 신청</b>으로 호감도를 올리세요. 70 이상이면 결혼할 수 있습니다.</div></div>');
+    }
+  } else {
+    S.health.mental=clamp(S.health.mental-4,0,100);
+    var reason=ch?matchFailReasonChar(ch):matchFailReason(g);
+    var nm=ch?ch.name:(g?g.name:'상대');
+    openSheet('<h3>매칭 실패</h3><div class="note bad"><span class="ic">✕</span><div>'+esc(nm)+' 님에게 매칭을 거절당했습니다.<br><b>“'+esc(reason)+'”</b></div></div>'+
+      '<p class="mini" style="margin-top:10px">'+(ch?wantDef(ch.want).icon+' '+esc(wantDef(ch.want).short)+'가 보는 조건을 맞추거나, 다른 카테고리의 인연을 노려보세요.':'조건을 올리면 다시 도전할 수 있습니다.')+'</p>'+
+      '<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>');
+  }
+  save(true); render();
+};
+
+/* ---------------- 성향별 데이트 반응 / 톡 ---------------- */
+function v16DateResult(p, c){
+  var pers=v16PersOf(p), fit=(c.fit&&c.fit[pers]!==undefined)?c.fit[pers]:1;
+  var expect={C:0,B:30000,A:120000,S:350000,SS:500000}[p.grade]||0;
+  var cheap=num(c.cost)<expect;
+  var gradeMult=cheap?0.45:1;
+  var lookBonus=(!cheap&&lookScore()>=70)?2:0;
+  var gain=Math.round(num(c.love)*gradeMult*fit)+lookBonus;
+  var repeat=(p.lastCourse===c.id)?num(p.courseRepeat,0)+1:0;
+  var bad=fit<=0.65;
+  var kind='good';
+  if(fit>=1.5&&!cheap) kind='great';
+  else if(bad||cheap) kind='bad';
+  if(bad&&repeat>=2){ gain=Math.min(gain,-2); kind='bad'; }
+  var outfitLine='', outfitBonus=0;
+  if(p.outfit){
+    var of=outfitDef(p.outfit);
+    if(of){
+      outfitLine=of.line;
+      if(num(p.outfitSaid,-99)!==S.day){ outfitBonus=2; p.outfitSaid=S.day; }
+    }
+  }
+  gain+=outfitBonus;
+  var pool=(V16_DATE_REACT[pers]&&V16_DATE_REACT[pers][kind])||V16_DATE_REACT.homey.good;
+  var line=pick(pool).replace('{course}', c.name);
+  if(repeat>=2) line='또 '+c.name+'이야? 다음엔 다른 곳도 가고 싶어…';
+  var kindLabel=kind==='great'?('성향 착떡! 호감 폭발'):(kind==='good'?'기분 좋은 데이트':(cheap?'가벼워 보였대요':(bad?'미지근한 반응':'아쉬운 반응')));
+  return {gain:gain, kind:kind, kindLabel:kindLabel, fit:fit, cheap:cheap, repeat:repeat,
+    pers:pers, outfitLine:outfitLine, outfitBonus:outfitBonus, line:line};
+}
+ACT.sheetDate=function(el){
+  var c=courseDef(el.getAttribute('data-id')); if(!c) return;
+  var d=S.family.dating; if(!d) return;
+  if(c.id==='drive'&&!activeCar()) return toast('차가 있어야 드라이브를 갈 수 있습니다','bad');
+  if(S.cash<c.cost) return toast('데이트 비용 '+short(c.cost)+'원 부족','bad');
+  if(!useLifeAP(1)) return;
+  S.cash-=c.cost;
+  var r=v16DateResult(d,c);
+  d.love=clamp(num(d.love)+r.gain,0,100);
+  d.dateCount=num(d.dateCount)+1; d.lastDateDay=S.day;
+  d.lastCourse=c.id; d.courseRepeat=r.repeat;
+  addFat(5);
+  var tone=r.gain>=5?'good':(r.gain<=0?'warn':'info');
+  news(d.name+' 님과 '+c.name+' — 호감 '+(r.gain>=0?'+':'')+r.gain+' ('+r.kindLabel+')', tone);
+  var pers=persDef(v16PersOf(d));
+  var h='<h3>'+c.icon+' '+esc(c.name)+' 데이트</h3>';
+  h+='<div class="profile-row">'+v16PhotoHtml(d,'')+'<div><b>'+esc(d.name)+'</b> <span class="mini">'+pers.icon+' '+esc(pers.name)+'</span>'+
+     '<div class="mini">호감도 '+Math.round(d.love)+'/100 · 성향 궁합 ×'+r.fit+'</div></div></div>';
+  if(r.outfitLine) h+='<div class="note good" style="margin-top:8px"><span class="ic">👗</span><div>“'+esc(r.outfitLine)+'”'+(r.outfitBonus?' <b>(호감 +'+r.outfitBonus+')</b>':'')+'</div></div>';
+  h+='<div class="note '+(r.gain>0?'good':(r.gain<0?'bad':''))+'" style="margin-top:6px"><span class="ic">'+(r.gain>0?'♥':(r.gain<0?'💧':'😐'))+'</span><div>“'+esc(r.line)+'”<br><b>호감도 '+(r.gain>=0?'+':'')+r.gain+'</b> · '+esc(r.kindLabel)+'</div></div>';
+  if(r.cheap) h+='<div class="mini" style="margin-top:6px">'+gradeDef(d.grade).name+' 상대에게는 이 코스가 조금 가벼워 보였어요.</div>';
+  if(r.repeat>=2) h+='<div class="mini" style="margin-top:6px">같은 코스를 반복해서 반응이 식었습니다. 다른 데이트를 시도해 보세요.</div>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+  save(true); render();
+};
+function v16TalkList(persId){ return V16_TALKS[persId]||V16_TALKS.homey; }
+function v16TodayTalk(p){
+  if(!p) return null;
+  if(num(p.talkDay,-99)===S.day) return null;
+  var list=v16TalkList(v16PersOf(p));
+  var nm=String(p.name||'');
+  var h=0; for(var i=0;i<nm.length;i++) h+=nm.charCodeAt(i);
+  var idx=(Math.floor(num(S.day))+h+num(p.meetDay,0))%list.length;
+  return {idx:idx, q:list[idx].q, opts:list[idx].opts};
+}
+ACT.dateTalk=function(el){
+  var d=S.family.dating; if(!d) return;
+  if(num(d.talkDay,-99)===S.day) return toast('오늘의 톡은 이미 나눴습니다','info');
+  var tk=v16TodayTalk(d); if(!tk) return;
+  var i=Number(el.getAttribute('data-i'));
+  var opt=tk.opts[i]; if(!opt) return;
+  d.love=clamp(num(d.love)+num(opt.love),0,100);
+  d.talkDay=S.day; d.talkCount=num(d.talkCount)+1;
+  news(d.name+' 님과 성향 톡 — 호감 '+(opt.love>=0?'+':'')+opt.love+' (호감도 '+Math.round(d.love)+')', opt.love>0?'good':(opt.love<0?'warn':'info'));
+  if(num(opt.love)<0) news('성향 talk에서 삐걱 — 마음을 달래줄 데이트가 필요합니다','warn');
+  openSheet('<h3>💬 '+esc(d.name)+' 님의 답장</h3><div class="note '+(opt.love>0?'good':(opt.love<0?'bad':''))+'"><span class="ic">'+(opt.love>0?'♥':(opt.love<0?'!':'…'))+'</span><div>“'+esc(opt.reply)+'”</div></div>'+
+    '<p class="mini" style="margin-top:8px">호감도 '+(opt.love>=0?'+':'')+num(opt.love)+' · 현재 '+Math.round(num(d.love))+'/100</p>'+
+    '<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>');
+  save(true); render();
+};
+
+/* ---------------- 연인·배우자 옷 선물 & 갈아입히기 ---------------- */
+function v16OutfitTarget(){
+  if(S.family.dating) return {p:S.family.dating, married:false};
+  if(S.family.married&&S.family.spouse) return {p:S.family.spouse, married:true};
+  return null;
+}
+function v16OutfitFit(p, of){
+  var pers=v16PersOf(p);
+  return (of&&of.fit&&of.fit[pers]!==undefined)?of.fit[pers]:1;
+}
+function v16OutfitFitLabel(fit){
+  if(fit>=1.7) return {t:'완전 취향', cls:'em'};
+  if(fit>=1.4) return {t:'잘 맞음', cls:'em'};
+  if(fit>=0.9) return {t:'무난', cls:'gold'};
+  return {t:'미지근', cls:'red'};
+}
+ACT.outfitShop=function(){
+  var tg=v16OutfitTarget(); if(!tg) return toast('먼저 인연을 만들어 주세요','bad');
+  var p=tg.p, pr=persDef(v16PersOf(p));
+  var h='<h3>👗 옷 선물 · 갈아입히기</h3><p class="lead">'+esc(p.name)+' 님('+pr.icon+' '+esc(pr.name)+')의 성향에 맞는 옷을 사주면 바로 입고 나옵니다. 이미 산 옷은 목록에서 골라 입혀 달라고 할 수 있어요.</p>';
+  h+='<div class="v16-outfit-now">'+v16PhotoHtml(p,'big')+'<div><b>'+esc(p.name)+'</b>'+
+     '<div class="mini">오늘의 착장: '+(p.outfit?esc(outfitDef(p.outfit).icon+' '+outfitDef(p.outfit).name):'기본 사복')+'</div>'+
+     '<div class="mini">보유한 선물 옷 '+((p.owned||[]).length)+'벌 · 현금 '+short(S.cash)+'원</div></div></div>';
+  V16_OUTFITS.forEach(function(of){
+    var owned=(p.owned||[]).indexOf(of.id)>=0;
+    var fit=v16OutfitFit(p,of), fl=v16OutfitFitLabel(fit);
+    h+='<div class="item">'+
+      '<div class="body"><div class="t">'+of.icon+' '+esc(of.name)+' <span class="tag '+fl.cls+'">'+fl.t+' ×'+fit+'</span></div>'+
+      '<div class="d">'+short(of.price)+'원 · '+esc(of.tier)+' · '+esc(of.desc)+'</div></div>'+
+      '<div class="r">'+(owned
+        ? (p.outfit===of.id?'<span class="tag em">착용 중</span>':'<button class="btn xs pri" data-act="wearOutfit" data-id="'+of.id+'">입혀달라기</button>')
+        : '<button class="btn xs pri" data-act="giveOutfit" data-id="'+of.id+'">선물 '+short(of.price)+'</button>')+'</div></div>';
+  });
+  h+='<div class="mini" style="margin-top:6px">선물한 옷은 '+esc(p.name)+' 님의 착장 목록에 남아 언제든 갈아입힐 수 있습니다.</div>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+};
+ACT.giveOutfit=function(el){
+  var tg=v16OutfitTarget(); if(!tg) return toast('먼저 인연을 만들어 주세요','bad');
+  var of=outfitDef(el.getAttribute('data-id')); if(!of) return;
+  var p=tg.p;
+  if(!p.owned||typeof p.owned.length!=='number') p.owned=[];
+  if(p.owned.indexOf(of.id)>=0) return ACT.wearOutfit(el);
+  if(num(S.cash)<of.price) return toast('현금 부족 — '+of.name+' '+short(of.price)+'원 필요','bad');
+  S.cash-=of.price;
+  p.owned.push(of.id);
+  p.outfit=of.id; p.lastGiftDay=S.day; p.giftCount=num(p.giftCount,0)+1;
+  p.wearSaid=-99;
+  var fit=v16OutfitFit(p,of);
+  var gain=Math.round(6*fit);
+  var line, good;
+  if(fit>=1.4){ line=of.good; good=true; }
+  else if(fit>=0.8){ line='어때, 어울려? 고마워… 잘 입어볼게.'; good=true; }
+  else { line='고마워… 근데 이런 스타일은 좀 안 맞는 것 같아.'; good=false; }
+  p.love=clamp(num(p.love)+gain,0,100);
+  news(p.name+' 님에게 '+of.name+'('+short(of.price)+'원) 선물 — 착장 변경, 호감 '+(gain>=0?'+':'')+gain, good?'good':'info');
+  var h='<h3>🎁 '+of.name+' 선물 완료</h3>';
+  h+='<div class="v16-gift-result">'+v16PhotoHtml(p,'big')+'<div><b>'+esc(p.name)+'</b>'+
+     '<div class="mini">'+of.icon+' '+esc(of.name)+' 입고 나온 모습</div>'+
+     '<div class="mini">호감도 '+(gain>=0?'+':'')+gain+' → '+Math.round(p.love)+'/100</div></div></div>';
+  h+='<div class="note '+(good?'good':'warn')+'" style="margin-top:8px"><span class="ic">'+of.icon+'</span><div>“'+esc(line)+'”</div></div>';
+  h+='<p class="mini" style="margin-top:8px">다음 데이트에서 “네가 사준 '+esc(of.name)+' 입고 나왔어, 어때?” 반응과 호감 보너스가 따라옵니다.</p>';
+  h+='<button class="btn pri full" data-act="closeSheet" style="margin-top:8px">확인</button>';
+  openSheet(h);
+  save(true); render();
+};
+ACT.wearOutfit=function(el){
+  var tg=v16OutfitTarget(); if(!tg) return;
+  var of=outfitDef(el.getAttribute('data-id')); if(!of) return;
+  var p=tg.p;
+  if(!p.owned||p.owned.indexOf(of.id)<0) return toast('아직 없는 옷입니다 — 먼저 선물해 주세요','bad');
+  var changed=(p.outfit!==of.id);
+  p.outfit=of.id;
+  var gain=0;
+  if(changed&&num(p.wearSaid,-99)!==S.day){ gain=2; p.wearSaid=S.day; p.love=clamp(num(p.love)+gain,0,100); }
+  var fit=v16OutfitFit(p,of);
+  var line=(fit>=1.2?of.good:'응? 이 옷이 더 좋아? 그럼 갈아입어 볼게.');
+  if(!changed) line=of.line;
+  news(p.name+' 님에게 '+of.name+' 착용 요청'+(gain?' — 호감 +'+gain:''),'info');
+  var h='<h3>'+of.icon+' '+esc(of.name)+' 착용 요청</h3>';
+  h+='<div class="v16-gift-result">'+v16PhotoHtml(p,'big')+'<div><b>'+esc(p.name)+'</b><div class="mini">'+esc(of.line)+'</div></div></div>';
+  h+='<div class="note good" style="margin-top:8px"><span class="ic">♥</span><div>“'+esc(line)+'”</div></div>';
+  if(gain) h+='<p class="mini" style="margin-top:6px">호감도 +'+gain+' → '+Math.round(p.love)+'/100</p>';
+  h+='<button class="btn pri full" data-act="closeSheet" style="margin-top:8px">확인</button>';
+  openSheet(h);
+  save(true); render();
+};
+
+/* ---------------- 결혼 후 성향별 패시브 시너지 ---------------- */
+function v16SpouseSynergy(){
+  var none={pers:null, label:'', livingMult:1, bizMult:1, dailyMental:0, dailyFat:0, networkMonthly:0, repMonthly:0, specPerfMonthly:0, creative:0, sponsor:0};
+  if(!S||!S.family||!S.family.married||!S.family.spouse) return none;
+  var pers=v16PersOf(S.family.spouse);
+  var o={pers:pers, label:persDef(pers).marriageShort, livingMult:1, bizMult:1, dailyMental:0, dailyFat:0, networkMonthly:0, repMonthly:0, specPerfMonthly:0, creative:0, sponsor:0};
+  if(pers==='homey'){ o.livingMult=0.85; o.dailyMental=1.5; o.dailyFat=3; }
+  else if(pers==='career'){ o.bizMult=1.08; o.specPerfMonthly=2; }
+  else if(pers==='luxury'){ o.networkMonthly=2; o.repMonthly=1; }
+  else if(pers==='artsy'){ o.dailyMental=1.2; o.creative=1; }
+  else if(pers==='celebrity'){ o.repMonthly=4; o.sponsor=1; }
+  return o;
+}
+function v16SynergyText(persId){
+  var pr=persDef(persId);
+  return pr.marriage;
+}
+function v16MonthlyTick(){
+  var syn=v16SpouseSynergy();
+  if(syn.pers){
+    if(syn.specPerfMonthly){
+      S.spec.perf=clamp(num(S.spec.perf)+syn.specPerfMonthly,0,100);
+      if(S.job) S.job.perf=clamp(num(S.job.perf)+3,0,100);
+      news('💼 배우자의 커리어 조언 — 스펙 성과 +'+syn.specPerfMonthly+(S.job?' · 직무 성과 +3':''),'good');
+    }
+    if(syn.networkMonthly){ addNetwork(syn.networkMonthly); news('💎 배우자의 사교 모임 동행 — 인맥 +'+syn.networkMonthly,'good'); }
+    if(syn.repMonthly){
+      addRep(syn.repMonthly);
+      news((syn.pers==='celebrity'?'✨ 배우자와 함께 화제성 상승':'💎 사교계 노출')+' — 인지도 +'+syn.repMonthly,'good');
+    }
+    if(syn.pers==='celebrity'){
+      if(chance(0.35)){ addRep(1); news('📸 파파라치·협찬 제안 — 인지도 +1','good'); }
+      else if(chance(0.12)){ S.health.mental=clamp(num(S.health.mental)-4,0,100); news('📰 악성 루머 기사 — 멘탈 -4','bad'); }
+    }
+    if(syn.pers==='artsy') news('🎨 배우자와의 감성 충전 — 멘탈 회복과 크리에이티브 부업 수익이 이어집니다','info');
+    if(syn.pers==='homey') news('🏠 배우자의 알뜰살뜰 가계 관리 — 생활비 15% 절약 중','info');
+    if(syn.pers==='luxury'){
+      var sp=S.family.spouse;
+      if(num(sp.lastGiftDay,-99)>=0&&S.day-num(sp.lastGiftDay)>40){ sp.love=clamp(num(sp.love,60)-2,0,100);
+        news('💎 배우자가 기념일 선물을 기다립니다 — 옷 선물로 마음을 챙겨주세요','warn'); }
+    }
+    if(syn.pers==='career'&&S.job){ /* 직무 성과는 위에서 반영 */ }
+  }
+  /* 연애 중 럭셔리형 기념일 기대 */
+  if(S.family.dating){
+    var d=S.family.dating;
+    if(v16PersOf(d)==='luxury'&&num(d.lastGiftDay,-99)>=0&&S.day-num(d.lastGiftDay)>40){
+      d.love=clamp(num(d.love)-2,0,100);
+      news(d.name+' 님이 기념일 선물을 기대합니다 — 옷 선물로 마음을 챙겨보세요','warn');
+    }
+  }
+}
+
+/* ---------------- v1.6 화면 조각 ---------------- */
+function v16FilterChips(){
+  var cur=v16FilterKey();
+  var items=[['today','✨ 오늘의 추천',5],['every','전체',v16VisibleChars().length],
+    ['look','😍 비주얼파',v16WantCount('look')],['wealth','💸 재력파',v16WantCount('wealth')],
+    ['spec','🎓 스펙파',v16WantCount('spec')],['sincere','💖 진심파',v16WantCount('sincere')],
+    ['all','👑 육각형',v16WantCount('all')]];
+  var h='<div class="v16-filters">';
+  items.forEach(function(x){
+    h+='<button class="v16-fchip '+(cur===x[0]?'on':'')+'" data-act="setDateFilter" data-id="'+x[0]+'">'+x[1]+
+      '<span class="n">'+x[2]+'</span></button>';
+  });
+  return h+'</div>';
+}
+function v16FilterIntro(key){
+  if(key==='today') return '오늘의 소개팅 후보 5명 — 카테고리마다 한 명씩 주선합니다.';
+  if(key==='every') return '전체 인연 '+v16VisibleChars().length+'명 — 오른쪽 위 버튼으로 다른 사람도 만나볼 수 있습니다.';
+  var w=wantDef(key);
+  return w.icon+' '+w.name+' — '+v16WantCount(key)+'명 · '+w.desc;
+}
+function v16DateCoursesHtml(d){
+  var h='';
+  DATE_COURSES.forEach(function(c){
+    var needCar=c.id==='drive'&&!activeCar();
+    var fit=(c.fit&&c.fit[v16PersOf(d)]!==undefined)?c.fit[v16PersOf(d)]:1;
+    var fl=fit>=1.5?{t:'성향 착떡 +'+Math.round((fit-1)*100)+'%',cls:'em'}:fit>=0.9?{t:'무난 ×'+fit,cls:'gold'}:{t:'미지근 ×'+fit,cls:'red'};
+    h+='<div class="item"><div class="body"><div class="t">'+c.icon+' '+esc(c.name)+' <span class="tag '+fl.cls+'">'+fl.t+'</span></div>'+
+      '<div class="d">'+short(c.cost)+' · 호감 +'+c.love+(needCar?' · 차 필요':'')+' · '+esc(c.note)+'</div></div>'+
+      '<div class="r"><button class="btn sm '+(needCar?'':'pri')+'" data-act="sheetDate" data-id="'+c.id+'">신청</button></div></div>';
+  });
+  return h;
+}
+function v16PartnerHeader(p, big){
+  var g=gradeDef(p.grade), pr=persDef(v16PersOf(p)), w=wantDef(v16WantOf(p));
+  var h='<div class="profile-row">'+v16PhotoHtml(p,big===false?'':'big');
+  h+='<div><b>'+esc(p.name)+'</b> · '+esc(g.name)+' '+(v16PartnerAge(p)?('· 만 '+v16PartnerAge(p)+'세'):'')+
+     ' <span class="tag '+(num(p.love)>=60?'em':num(p.love)>=30?'gold':'red')+'">♥ '+Math.round(num(p.love))+'</span>';
+  h+='<div class="mini">'+pr.icon+' '+esc(pr.name)+' · '+w.icon+' '+esc(w.name)+'</div>';
+  h+='<div class="mini">월소득 '+short(p.income)+' · 외모 '+num(p.look)+'점</div>';
+  h+='</div></div>';
+  return h;
+}
+function v16OutfitNote(p){
+  var of=v16OutfitOf(p);
+  if(!of) return '<div class="v16-wear-note">👗 아직 사준 옷이 없어요 — 옷을 선물하면 데이트 때 입고 나옵니다.</div>';
+  return '<div class="v16-wear-note">👗 오늘의 착장: <b>'+of.icon+' '+esc(of.name)+'</b> — “네가 사준 '+esc(of.name)+' 입고 나왔어, 어때?” <span class="tag em">착장 반영</span></div>';
 }
 
 /* =========================================================================
