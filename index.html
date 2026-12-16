@@ -6168,9 +6168,10 @@ function bizPage(){
         (b.ipo?'<span class="tag blue">상장</span>':'')+(b.issue?'<span class="tag gold">📋 현안</span>':'')+'</div>'+
         '<div class="d">'+(p.n>1?p.n+'호점 · ':'')+'직원 '+b.staff+'명 · 별점 '+num(b.rating,4.3).toFixed(1)+' · R&D Lv.'+p.rnd+(hires?' · 임원 '+hires+'명':'')+' · 사기 '+Math.round(num(b.morale,60))+'</div>'+
         '<div class="d"><b class="'+(p.net>=0?'pos':'neg')+'">월 순익 '+signedWon(p.net)+'</b> · 기업가치 '+short(bizValuePer(b))+'</div></div>'+
-        '<div class="r"><button class="btn xs" data-act="sheetBiz" data-id="'+b.id+'">관리</button>'+
-        (b.issue?'<button class="btn xs gold" data-act="sheetBiz" data-id="'+b.id+'" style="margin-top:4px">📋 결재</button>':'')+
-        ((!b.ipo&&p.net>0)?'<button class="btn xs" data-act="sheetIPO" data-bid="'+b.id+'" style="margin-top:4px">📈 상장</button>':'')+'</div></div>';
+        '<div class="r"><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">'+
+        '<button class="btn xs" data-act="sheetBiz" data-id="'+b.id+'">관리</button>'+
+        (b.issue?'<button class="btn xs gold" data-act="sheetBiz" data-id="'+b.id+'">📋 결재</button>':'')+
+        ((!b.ipo&&p.net>0)?'<button class="btn xs" data-act="sheetIPO" data-bid="'+b.id+'">📈 상장</button>':'')+'</div></div></div>';
     });
     h+='<button class="btn pri full" data-act="runBiz" style="margin-top:8px">사업장 운영 (1 AP)</button>';
     h+='<div class="divider"></div>';
