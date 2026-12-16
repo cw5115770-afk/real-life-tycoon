@@ -9959,6 +9959,46 @@ function v17OfficeBuy(tier){
   save(true); render();
 };
 ACT.v17OfficeBuy=function(el){ v17OfficeBuy(el.getAttribute('data-tier')); };
+ACT.v17OfficeSellSheet=function(){
+  var o=v17s(); if(!o.office) return;
+  var cur=hqOfficeDef(o.office-1);
+  var refund=Math.round(num(cur.price)*0.75);
+  var ops=v17HqOps();
+  var h='<h3>🏢 사옥 매각 · 본사 철수</h3><p class="lead">'+esc(cur.name)+'을(를) 매각합니다.</p>';
+  h+=row('사옥 매각 대금 (75%)','+'+wonShort(refund),'pos');
+  h+=row('사라지는 월 유지비','-'+wonShort(ops),'pos');
+  if(o.office>1){
+    var prev=hqOfficeDef(o.office-2);
+    var downCash=Math.max(0,refund-num(prev.price));
+    h+='<div class="note" style="margin-top:8px"><span class="ic">📉</span><div>완전 철수 대신 <b>'+esc(prev.name)+'</b>(으)로 한 단계 축소 이전하면 <b>'+wonShort(downCash)+'</b>을 돌려받고 조직은 유지됩니다.</div></div>';
+    h+='<button class="btn full" data-act="v17OfficeDown" style="margin-top:8px">📉 '+esc(prev.name)+'으로 축소 (+'+short(downCash)+')</button>';
+  }
+  h+='<button class="btn danger full" data-act="v17OfficeSell" style="margin-top:8px">💸 본사 완전 철수 · 매각 (+'+short(refund)+')</button>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">취소</button>';
+  openSheet(h);
+};
+ACT.v17OfficeSell=function(){
+  var o=v17s(); if(!o.office) return;
+  var cur=hqOfficeDef(o.office-1);
+  var refund=Math.round(num(cur.price)*0.75);
+  S.cash+=refund;
+  o.office=0;
+  HQ_DEPTS.forEach(function(d){ o.depts[d.id]=0; });
+  o.talents=[]; o.guard=0; o.strikeUntil=0;
+  v17Log('🏢 '+cur.name+' 매각 · 본사 철수 (+'+short(refund)+'원 · 월 유지비 0원)','info');
+  closeSheet(); save(true); render();
+};
+ACT.v17OfficeDown=function(){
+  var o=v17s(); if(o.office<=1) return;
+  var cur=hqOfficeDef(o.office-1), prev=hqOfficeDef(o.office-2);
+  var diff=Math.max(0,Math.round(num(cur.price)*0.75)-num(prev.price));
+  S.cash+=diff;
+  o.office=o.office-1;
+  var cap=prev.maxDept;
+  HQ_DEPTS.forEach(function(d){ if(num(o.depts[d.id])>cap) o.depts[d.id]=cap; });
+  v17Log('📉 사옥 축소 이전: '+cur.name+' → '+prev.name+' (+'+short(diff)+'원)','info');
+  closeSheet(); save(true); render();
+};
 
 /* ---------------- 8대 부서 ---------------- */
 function v17DeptUpCost(k){
@@ -9976,6 +10016,17 @@ ACT.v17DeptUp=function(el){
   v17s().depts[k]=lv+1;
   v17s().morale=clamp(v17Morale()+1,0,100);
   v17Log('🏗️ '+hqDeptDef(k).name+' '+ (lv+1) +'레벨 달성','good');
+  save(true); render();
+};
+ACT.v17DeptDown=function(el){
+  var k=el.getAttribute('data-id'); if(!hqDeptDef(k)) return;
+  if(!v17s().office) return;
+  var lv=v17DeptLv(k);
+  if(lv<=0) return toast('이미 Lv.0입니다','bad');
+  var refund=Math.round(hqDeptCost(k,lv)*0.5);
+  S.cash+=refund;
+  v17s().depts[k]=lv-1;
+  v17Log('📉 '+hqDeptDef(k).name+' Lv.'+(lv-1)+'로 축소 (+'+short(refund)+'원 환급)','info');
   save(true); render();
 };
 
@@ -10699,7 +10750,8 @@ function hqMainPage(){
   h+='<div class="divider"></div>';
   h+='<div class="btn-row"><button class="btn pri sm" data-act="v17Tab" data-set="hq" data-id="dept">8대 부서</button>'+
      '<button class="btn sm" data-act="v17Tab" data-set="hq" data-id="talent">인재 스카우트</button>'+
-     '<button class="btn sm" data-act="v17Tab" data-set="hq" data-id="neg">협상</button></div>';
+     '<button class="btn sm" data-act="v17Tab" data-set="hq" data-id="neg">협상</button>'+
+     '<button class="btn danger sm" data-act="v17OfficeSellSheet">사옥 매각</button></div>';
   var out=card('본사 운영',esc(d.name),h,'🏢');
   out+=hqOfficeCard();
   out+=hqDeptSummaryCard();
@@ -10711,7 +10763,7 @@ function hqOfficeCard(){
   HQ_OFFICES.forEach(function(d,i){
     var tier=i+1, owned=o.office>=tier, cur=(o.office===tier), next=(o.office+1===tier);
     var right='';
-    if(cur) right='<span class="mini">사용 중</span>';
+    if(cur) right='<button class="btn xs danger" data-act="v17OfficeSellSheet">매각·축소</button>';
     else if(next) right='<button class="btn xs pri" data-act="v17OfficeBuy" data-tier="'+tier+'">'+wonShort(v17OfficeNextCost())+'</button>';
     else if(owned) right='<span class="mini">보유</span>';
     else right='<span class="mini">잠김</span>';
@@ -10750,7 +10802,7 @@ function hqDeptPage(){
       '<div class="prog"><i style="width:'+Math.round(lv/5*100)+'%"></i></div>'+
       '<div class="d">'+(maxed?'사옥을 업그레이드하면 더 키울 수 있습니다':('다음 Lv.'+(lv+1)+' → '+esc(v17DeptEffect(d.id,lv+1))+' · '+wonShort(cost)))+'</div>'+
       (tal?'<div class="d">👤 '+esc(tal)+'</div>':'')+'</div>'+
-      '<div class="r">'+(maxed?'<span class="mini">최대</span>':'<button class="btn xs pri" data-act="v17DeptUp" data-id="'+d.id+'">강화</button>')+'</div></div>';
+      '<div class="r"><div class="btn-row">'+(lv>0?'<button class="btn xs ghost" data-act="v17DeptDown" data-id="'+d.id+'">축소</button>':'')+(maxed?'<span class="mini">최대</span>':'<button class="btn xs pri" data-act="v17DeptUp" data-id="'+d.id+'">강화</button>')+'</div></div></div>';
   });
   h+='<div class="mini" style="margin-top:6px">부서 효과는 인사팀 사기·사옥 파워·파업 여부에 따라 매달 변동합니다.</div>';
   return card('8대 핵심 부서','인사·재무·마케팅·법무·R&D·보안·비서실·해외',h,'🏢');
