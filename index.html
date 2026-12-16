@@ -416,6 +416,69 @@ main{flex:1 1 auto;padding:0 14px calc(168px + env(safe-area-inset-bottom));min-
 .chat-in input{flex:1 1 auto;min-width:0;height:36px;border-radius:10px;border:1px solid var(--line);
   background:var(--card);color:var(--ink);padding:0 10px;font-size:13px}
 
+/* ============ v1.4 · 착장 아바타 / 멀티 차고 / 사업 현안 / 정치 ============ */
+.hero-photo{border:1px solid var(--line)}
+.hero-photo.aura-em{box-shadow:0 0 0 2px var(--em-dim),0 6px 18px rgba(16,185,129,.18)}
+.hero-photo.aura-gold{box-shadow:0 0 0 2px var(--gold-dim),0 6px 18px rgba(212,162,74,.28)}
+.hero-photo.aura-gold::before{content:'';position:absolute;inset:0;background:linear-gradient(140deg,rgba(224,178,99,.16),transparent 42%);pointer-events:none;z-index:1}
+.hero-style{position:absolute;right:4px;top:4px;padding:1.5px 6px;border-radius:7px;background:rgba(8,14,18,.72);color:#fff;font-size:9px;font-weight:800;letter-spacing:-.01em;z-index:2;backdrop-filter:blur(6px)}
+.hero-acc{position:absolute;right:4px;bottom:23px;display:flex;flex-direction:column;gap:3px;align-items:flex-end;z-index:3}
+.acc-chip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(8,14,18,.72);font-size:10px;line-height:1;backdrop-filter:blur(4px)}
+.acc-chip.lux{background:linear-gradient(135deg,rgba(212,162,74,.92),rgba(184,134,47,.92));box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+
+.wearprev{display:flex;gap:11px;align-items:center;background:var(--card2);border-radius:14px;padding:10px;margin-bottom:10px}
+.wp-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wp-acc{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.wp-acc .acc-chip{width:auto;height:auto;padding:2px 6px;border-radius:7px;background:var(--card3);color:var(--ink2);font-size:9.5px;font-weight:700}
+.wp-acc .acc-chip.lux{background:var(--gold-dim);color:var(--gold)}
+.wearitem .wtag{font-size:9px;font-weight:800;color:var(--em)}
+
+.garage-main{position:relative;display:flex;gap:10px;align-items:center;border-radius:14px;overflow:hidden;background:var(--card2);min-height:92px;margin-bottom:9px}
+.garage-main img{width:132px;height:92px;object-fit:cover;flex:0 0 auto;display:block}
+.gm-body{flex:1 1 auto;min-width:0;padding:8px 10px 8px 0}
+.gm-k{font-size:10px;font-weight:800;color:var(--gold);letter-spacing:-.01em}
+.gm-n{font-size:15px;font-weight:800;letter-spacing:-.03em;margin-top:1px}
+.gm-d{font-size:10.5px;color:var(--muted);margin-top:2px}
+.car-thumb{width:52px;height:38px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:var(--card3)}
+
+/* 사업 현안 결재 */
+.issue-card{border:1px solid var(--gold);border-radius:14px;padding:11px 12px;background:var(--gold-dim)}
+.issue-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--gold)}
+.issue-h .stamp{margin-left:auto;width:30px;height:30px;font-size:10px;flex:0 0 auto}
+.issue-b{font-size:11.5px;color:var(--ink2);line-height:1.55;margin-top:5px}
+.issue-opt{display:flex;align-items:flex-start;gap:8px;width:100%;padding:9px 10px;border-radius:11px;background:var(--card);border:1px solid var(--line);margin-top:6px;text-align:left}
+.issue-opt:active{transform:scale(.99)}
+.issue-opt .oi{flex:0 0 auto;font-size:11px;font-weight:800;color:var(--gold);width:14px}
+.issue-opt .ol{font-size:12px;font-weight:700;line-height:1.4}
+.issue-opt .on2{font-size:10px;color:var(--muted);margin-top:1px;line-height:1.4}
+.issue-opt.chosen{border-color:var(--em);background:var(--em-dim)}
+
+/* 정치 */
+.pol-office{border-radius:16px;overflow:hidden;background:linear-gradient(150deg,var(--slate2),var(--slate));color:#e8f0f3;padding:13px 14px;margin-bottom:10px}
+.pol-office .po-top{display:flex;align-items:center;gap:8px}
+.pol-office .po-name{font-size:17px;font-weight:800;letter-spacing:-.03em}
+.pol-office .po-party{margin-left:auto;font-size:10px;font-weight:700;color:#9db1ba;border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:1px 6px}
+.pol-office .po-sub{font-size:10.5px;color:#9db1ba;margin-top:3px}
+.appr{display:flex;align-items:center;gap:8px;margin-top:9px}
+.appr .k{font-size:10px;color:#9db1ba;font-weight:700;flex:0 0 auto}
+.appr .bar{flex:1 1 auto;height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.appr .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2bd39b,#7ee7c1)}
+.appr.warn .bar i{background:linear-gradient(90deg,#e0b263,#f0c878)}
+.appr.bad .bar i{background:linear-gradient(90deg,#ff6b61,#ff9d95)}
+.appr .v{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:#fff}
+.pol-hot{display:inline-flex;align-items:center;gap:4px;margin-top:8px;background:rgba(255,107,97,.16);color:#ff9d95;border-radius:7px;padding:2px 7px;font-size:10px;font-weight:800}
+.pol-acts{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.pol-act{display:flex;flex-direction:column;gap:1px;padding:9px 10px;border-radius:12px;background:var(--card2);border:1px solid var(--line);text-align:left;min-width:0;min-height:62px}
+.pol-act .pa-n{font-size:11.5px;font-weight:800;letter-spacing:-.02em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pol-act .pa-d{font-size:9.5px;color:var(--muted);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.pol-act:disabled,.pol-act[aria-disabled="true"]{opacity:.45}
+.pol-act.on{border-color:var(--em);background:var(--em-dim)}
+.agenda-item{border:1px solid var(--line);border-radius:13px;padding:10px 11px;background:var(--card2);margin-bottom:7px}
+.agenda-item .ag-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800}
+.agenda-item .ag-b{font-size:11px;color:var(--muted);line-height:1.5;margin:3px 0 6px}
+.stamp{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:2px solid #d0342c;color:#d0342c;font-size:11px;font-weight:800;transform:rotate(-9deg);opacity:.9}
+.stamp.done{opacity:1;box-shadow:0 0 0 3px rgba(208,52,44,.12)}
+
 /* ============ INTRO ============ */
 .intro{position:fixed;inset:0;z-index:100;background:var(--slate);color:#e8f0f3;overflow-y:auto;
   padding:calc(22px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
@@ -455,8 +518,8 @@ main{flex:1 1 auto;padding:0 14px calc(168px + env(safe-area-inset-bottom));min-
    리얼 인생 타이쿤 v1.0 REAL — core utilities
    ========================================================================= */
 'use strict';
-var APP_VER='v1.3 REAL';
-var SAVE_VERSION=3;
+var APP_VER='v1.4 REAL';
+var SAVE_VERSION=4;
 var KEY_AUTO='rlt_save_auto', KEY_SLOT='rlt_slot_', KEY_UI='rlt_ui', KEY_MP='rlt_mp_room', KEY_META='rlt_meta';
 var START_Y=2026, START_M=3, START_D=2;   /* 2026-03-02 (월) 고1 입학 */
 var DAY_MS=86400000;
@@ -621,7 +684,7 @@ var FASHION=[
   {id:'g3', cat:'glasses', name:'명품 선글라스',   price:900000,    charm:5,  icon:'🕶️'}
 ];
 function fashionDef(id){ for(var i=0;i<FASHION.length;i++) if(FASHION[i].id===id) return FASHION[i]; return null; }
-function fashionCharm(){ var t=0; for(var k in S.wear){ var f=fashionDef(k); if(f) t+=f.charm; } return t; }
+function fashionCharm(){ var t=0; for(var cat in S.wear){ var f=fashionDef(S.wear[cat]); if(f) t+=num(f.charm); } return t; }
 
 /* ---------------- 소개팅 등급 ---------------- */
 var DATE_GRADES=[
@@ -890,7 +953,9 @@ function taxDue(m){
     if(pt>0){ t+=pt; items.push({k:'재산세',v:pt}); }
   }
   if(m===6||m===12){
-    if(S.car&&S.car.price>0){ var ct=Math.round(num(S.car.tax)/2); t+=ct; items.push({k:'자동차세',v:ct}); }
+    var ctax=0, cn=(S.cars||[]).length;
+    (S.cars||[]).forEach(function(c){ if(num(c.price)>0) ctax+=Math.round(num(c.tax)/2); });
+    if(ctax>0){ t+=ctax; items.push({k:'자동차세 ('+cn+'대)',v:ctax}); }
   }
   return {total:t, items:items};
 }
@@ -918,12 +983,13 @@ function tierOf(){
 function myIncome(){ return (S.job?num(S.job.net):0)+sum(S.biz,function(b){ return Math.max(0,bizProfit(b)); }); }
 function myDateScore(){
   var l=lookScore(), inc=myIncome();
-  var s=(l-40)*1.15+(inc-1800000)/55000+(S.car?carRank(S.car.id)*1.6:0)
+  var cr=activeCarRank();
+  var s=(l-40)*1.15+(inc-1800000)/55000+cr*1.6
     +(homeRank(S.home.id)*0.9)+(S.edu.tier*2.2)+(num(S.spec.network)*0.15);
   return Math.round(clamp(s+35,1,99));
 }
 function matchChance(g){
-  var cr=S.car?carRank(S.car.id):0;
+  var cr=activeCarRank();
   var ok=true;
   if(lookScore()<g.needLook) ok=false;
   if(myIncome()<g.needIncome) ok=false;
@@ -935,7 +1001,7 @@ function matchChance(g){
 function matchFailReason(g){
   if(lookScore()<g.needLook) return '외모가 '+g.name+' 기준에 못 미칩니다';
   if(myIncome()<g.needIncome) return '수입이 '+g.name+' 눈높이에 안 맞습니다';
-  if((S.car?carRank(S.car.id):0)<g.needCar) return '차가 '+g.name+' 기준(보유 차량 '+g.needCar+'단계)에 못 미칩니다';
+  if(activeCarRank()<g.needCar) return '차가 '+g.name+' 기준(보유 차량 '+g.needCar+'단계)에 못 미칩니다';
   if(homeRank(S.home.id)<g.needHome) return '사는 집이 '+g.name+' 기준에 못 미칩니다';
   return '스펙이 아직 '+g.name+' 수준이 아닙니다';
 }
@@ -1084,16 +1150,423 @@ function hasSub(i){
 }
 
 /* =========================================================================
+   DATA 4 — v1.4 REAL
+   🚗 멀티 차고(스타일 착장) · 🏢 사업 현안 결재/상호작용 · 🏛️ 정치 직책별 플레이
+   ========================================================================= */
+
+/* ---------------- 차고 ---------------- */
+/* 집 등급별 추가 차량 주차비 (1대 초과분부터) */
+function garageParkingFee(){
+  var n=(S.cars||[]).length;
+  if(n<=1) return 0;
+  var r=homeRank(S.home.id);
+  var per = r>=8?0:(r>=5?40000:80000);
+  return per*(n-1);
+}
+
+/* ---------------- 의상 스타일 → 아바타 ---------------- */
+var OUTFIT_STYLES=[
+  {id:'basic',  name:'캐주얼',  icon:'👕', clothes:['','c1'],      note:'편한 기본 착장'},
+  {id:'street', name:'스트릿',  icon:'🧥', clothes:['c2'],         note:'힙합·빈티지 스트릿 룩'},
+  {id:'formal', name:'포멀',    icon:'🤵', clothes:['c3','c4'],    note:'수트·단정한 포멀 룩'},
+  {id:'luxury', name:'하이엔드', icon:'🎩', clothes:['c5'],         note:'명품 하이엔드 룩'}
+];
+function outfitStyleOf(wearId){
+  for(var i=0;i<OUTFIT_STYLES.length;i++){
+    var s=OUTFIT_STYLES[i];
+    for(var j=0;j<s.clothes.length;j++) if(s.clothes[j]===wearId) return s;
+  }
+  return OUTFIT_STYLES[0];
+}
+/* 외모 등급 id → 파일 접두사 */
+var LOOK_FILE={low:'low', normal:'normal', high:'high', good:'good', alpha:'alpha'};
+/* 스타일별 아바타 파일 — 단일 HTML 인라인 빌드가 경로를 찾을 수 있도록 문자열을 그대로 둔다 */
+var LOOK_STYLE_IMG={
+  low:   {formal:'avatars/look_low_formal.jpg',   street:'avatars/look_low_street.jpg',   luxury:'avatars/look_low_luxury.jpg'},
+  normal:{formal:'avatars/look_normal_formal.jpg',street:'avatars/look_normal_street.jpg',luxury:'avatars/look_normal_luxury.jpg'},
+  high:  {formal:'avatars/look_high_formal.jpg',  street:'avatars/look_high_street.jpg',  luxury:'avatars/look_high_luxury.jpg'},
+  good:  {formal:'avatars/look_good_formal.jpg',  street:'avatars/look_good_street.jpg',  luxury:'avatars/look_good_luxury.jpg'},
+  alpha: {formal:'avatars/look_alpha_formal.jpg', street:'avatars/look_alpha_street.jpg', luxury:'avatars/look_alpha_luxury.jpg'}
+};
+function styleAvatarImg(gradeId,styleId){
+  var g=LOOK_FILE[gradeId]||'normal';
+  if(!styleId||styleId==='basic') return styleBaseImg(gradeId);
+  var row=LOOK_STYLE_IMG[g];
+  return (row&&row[styleId])?row[styleId]:styleBaseImg(gradeId);
+}
+function styleBaseImg(gradeId){
+  for(var i=0;i<LOOK_GRADES.length;i++) if(LOOK_GRADES[i].id===gradeId) return LOOK_GRADES[i].img;
+  return LOOK_GRADES[2].img;
+}
+
+/* ---------------- 사업장 현안 결재 ---------------- */
+/* eff 키 — cash(원) · rev(매출 %, days) · cogs(원가율 %p, days) · rating · hp ·
+   morale · staff · rep · network · hot(실검) */
+var BIZ_ISSUES=[
+  {id:'vendor', icon:'📦', tag:'supply', title:'거래처 단가 인하 협상',
+   body:'주 거래처가 물량을 2배로 늘리는 대신 납품 단가를 12% 낮춰 달라고 합니다.',
+   opts:[
+     {label:'수락 — 물량 2배 · 단가 -12%', note:'매출 +12% (60일) · 원가율 +3%p',
+      eff:{rev:0.12,days:60,cogs:0.03}},
+     {label:'절충 — 단가 6%만 인하', note:'매출 +5% (60일) · 원가율 +1.2%p',
+      eff:{rev:0.05,days:60,cogs:0.012}},
+     {label:'거절 — 기존 단가 유지', note:'매출 -4% (30일) · 별점 -0.05',
+      eff:{rev:-0.04,days:30,rating:-0.05}}
+   ]},
+  {id:'scout', icon:'🧑‍💼', tag:'staff', title:'핵심 직원 이직 스카우트',
+   body:'단골을 가장 잘 아는 직원에게 경쟁사에서 연봉 20% 인상 제안이 들어왔습니다.',
+   opts:[
+     {label:'연봉 인상으로 잡는다', note:'현금 -3달치 급여 · 사기 +15 · 별점 +0.1',
+      wagecost:3, eff:{morale:15,rating:0.1}},
+     {label:'승진·비전을 제시한다', note:'무료 · 성공 55%',
+      p:0.55, eff:{morale:8,rating:0.05}, txt:'직원이 남기로 했습니다 — 사기 상승',
+      failEff:{staff:-1,rev:-0.06,days:30,morale:-4}, failTxt:'결국 사표를 냈습니다 — 인력 이탈'},
+     {label:'보내준다', note:'직원 -1 · 매출 -5% (30일) · 나머지 직원 사기 -5',
+      eff:{staff:-1,rev:-0.05,days:30,morale:-5}}
+   ]},
+  {id:'karen', icon:'😤', title:'진상 고객·블랙컨슈머',
+   body:'환불 규정에 없는 요구를 반복하는 손님이 리뷰 테러를 예고했습니다.',
+   opts:[
+     {label:'정중 응대 + 보상', note:'현금 -30만 · 별점 +0.15 · 인지도 +2',
+      cost:300000, eff:{rating:0.15,rep:2}},
+     {label:'원칙대로 거절', note:'성공 50% — 실패 시 별점 -0.25',
+      p:0.5, eff:{rating:0.05,rep:1}, txt:'본사 규정대로 처리 — 다른 손님들이 응원 댓글',
+      failEff:{rating:-0.25,rep:-1}, failTxt:'리뷰 테러 — 별점이 떨어졌습니다'},
+     {label:'요구를 들어준다', note:'현금 -60만 · 사기 -3',
+      cost:600000, eff:{rating:-0.1,morale:-3}}
+   ]},
+  {id:'dumping', icon:'⚔️', title:'경쟁사 덤핑 공세',
+   body:'300m 앞 경쟁 매장이 반값 할인을 걸고 손님을 빼가고 있습니다.',
+   opts:[
+     {label:'맞불 할인', note:'현금 -500만 · 매출 +6% (30일) · 원가율 +4%p',
+      cost:5000000, eff:{rev:0.06,days:30,cogs:0.04}},
+     {label:'차별화 마케팅', note:'현금 -200만 · 매출 +4% (45일) · 별점 +0.1',
+      cost:2000000, eff:{rev:0.04,days:45,rating:0.1}},
+     {label:'버틴다', note:'매출 -8% (30일)',
+      eff:{rev:-0.08,days:30}}
+   ]},
+  {id:'chaebol', icon:'🏢', title:'대기업 납품·VIP 특주',
+   body:'대기업 구매팀이 정기 납품 테스트를 제안했습니다. 설비를 맞춰야 합니다.',
+   opts:[
+     {label:'납품 수락 — 설비 투자', note:'현금 -1,000만 · 매출 +18% (90일)',
+      cost:10000000, eff:{rev:0.18,days:90,cogs:0.02}},
+     {label:'소량 시범 납품', note:'현금 -300만 · 매출 +7% (60일)',
+      cost:3000000, eff:{rev:0.07,days:60}},
+     {label:'거절 — 기존 고객 집중', note:'별점 +0.05 · 사기 +2',
+      eff:{rating:0.05,morale:2}}
+   ]},
+  {id:'union', icon:'✊', tag:'staff', title:'직원 복지·처우 요구',
+   body:'직원들이 임금 8% 인상과 식대 지원을 요구하는 서명을 냈습니다.',
+   opts:[
+     {label:'전면 수용 — 임금 8% 인상', note:'월 인건비 +8% (영구) · 사기 +18',
+      eff:{wage:0.08,morale:18,rating:0.1}},
+     {label:'식대·휴게 개선으로 절충', note:'현금 -150만 · 사기 +8',
+      cost:1500000, eff:{morale:8,rating:0.05}},
+     {label:'거부 — 원래대로', note:'사기 -18 · 35% 확률로 파업',
+      eff:{morale:-18}, strike:0.35}
+   ]},
+  {id:'hygiene', icon:'🧼', title:'위생·안전 점검',
+   body:'구청 위생 점검에서 경미한 지적을 받았습니다. 보완 기한은 2주입니다.',
+   opts:[
+     {label:'시설 정비', note:'현금 -800만 · 상태 +10 · 별점 +0.1',
+      cost:8000000, eff:{hp:10,rating:0.1}},
+     {label:'과태료만 납부', note:'현금 -300만 · 별점 -0.1',
+      cost:3000000, eff:{rating:-0.1}},
+     {label:'그냥 넘긴다', note:'50% 확률로 영업정지',
+      p:0.5, eff:{}, txt:'점검이 그대로 넘어갔습니다',
+      failEff:{cash:-5000000,rev:-0.2,days:20,rating:-0.2}, failTxt:'영업정지 20일 — 매출 타격'}
+   ]},
+  {id:'influencer', icon:'📸', title:'인플루언서 협찬 제안',
+   body:'팔로워 40만 지역 맛집 인플루언서가 협찬을 제안했습니다.',
+   opts:[
+     {label:'대형 협찬 (1,200만)', note:'성공 65% — 매출 +20% (60일)',
+      cost:12000000, p:0.65, eff:{rev:0.2,days:60,rating:0.2}, txt:'협찬 영상이 터졌습니다 — 매출 급증',
+      failEff:{rev:0.03,days:30,rating:-0.05}, failTxt:'반응이 없었습니다 — 협찬비만 나갔습니다'},
+     {label:'소규모 협찬 (300만)', note:'현금 -300만 · 매출 +6% (45일)',
+      cost:3000000, eff:{rev:0.06,days:45}},
+     {label:'거절', note:'변화 없음', eff:{}}
+   ]}
+];
+function bizIssueDef(id){ for(var i=0;i<BIZ_ISSUES.length;i++) if(BIZ_ISSUES[i].id===id) return BIZ_ISSUES[i]; return null; }
+
+/* ---------------- 사업 상호작용 (직원·거래처·경쟁사) ---------------- */
+var BIZ_TALKS=[
+  {id:'staff', name:'🧑‍🤝‍🧑 직원 면담 · 포상/압박', min:1, once:1,
+   desc:'사기·별점·이탈 위험을 조절합니다. 하루 1회.',
+   opts:[
+     {label:'🎁 포상 (현금 100만)', note:'사기 +14 · 별점 +0.08 · 인지도 +1',
+      cost:1000000, eff:{morale:14,rating:0.08,rep:1}},
+     {label:'☕ 1:1 면담', note:'무료 · 사기 +6 · 별점 +0.02',
+      eff:{morale:6,rating:0.02}},
+     {label:'🔥 실적 압박', note:'사기 -12 · 매출 +4% (20일) · 별점 -0.05',
+      eff:{morale:-12,rev:0.04,days:20,rating:-0.05}}
+   ]},
+  {id:'vendor', name:'🤝 거래처 · 원가 협상', min:1, once:1,
+   desc:'성공하면 60일간 원가율이 내려갑니다. 하루 1회.',
+   opts:[
+     {label:'원가 인하 협상', note:'성공 65% — 원가율 -3.5%p (60일)',
+      p:0.65, eff:{cogs:-0.035,days:60,rating:0.03}, txt:'거래처가 단가를 낮춰 줬습니다',
+      failEff:{rating:-0.02}, failTxt:'협상 결렬 — 다음 기회를 노리세요'},
+     {label:'결제 조건 개선 (외상 30일→45일)', note:'성공 55% — 현금 +200만',
+      p:0.55, eff:{cash:2000000}, txt:'결제 조건을 늘려 운전자금이 숨통이 텄습니다',
+      failEff:{}, failTxt:'거래처가 조건 변경을 거절했습니다'},
+     {label:'물량 확대 요청', note:'성공 45% — 매출 +8% (60일) · 원가율 +1.5%p',
+      p:0.45, eff:{rev:0.08,days:60,cogs:0.015}, txt:'물량이 늘었습니다',
+      failEff:{}, failTxt:'물량 확대는 어렵다고 합니다'}
+   ]},
+  {id:'rival', name:'⚔️ 경쟁사 견제 · 마케팅 맞불', min:1, once:1,
+   desc:'상권 손님을 빼옵니다. 하루 1회.',
+   opts:[
+     {label:'공격적 마케팅 (현금 300만)', note:'성공 60% — 매출 +10% (45일) · 별점 +0.15',
+      cost:3000000, p:0.6, eff:{rev:0.1,days:45,rating:0.15},
+      txt:'상권 손님을 빼왔습니다 — 매출 급증',
+      failEff:{rev:-0.03,days:20}, failTxt:'맞불에 밀렸습니다 — 손님이 줄었습니다'},
+     {label:'입소문 이벤트 (현금 50만)', note:'매출 +3% (20일) · 별점 +0.05',
+      cost:500000, eff:{rev:0.03,days:20,rating:0.05}},
+     {label:'신메뉴·서비스 차별화 (현금 800만)', note:'매출 +6% (60일) · 원가율 +1%p',
+      cost:8000000, eff:{rev:0.06,days:60,cogs:0.01}}
+   ]}
+];
+function bizTalkDef(id){ for(var i=0;i<BIZ_TALKS.length;i++) if(BIZ_TALKS[i].id===id) return BIZ_TALKS[i]; return null; }
+
+/* ---------------- 정치 ---------------- */
+var POL_RANK={council:1, mayor:2, asm:3, pres:4};
+function polRankOf(office){ return POL_RANK[office]||0; }
+
+/* 지지율 등급 */
+function approvalTitle(v){
+  v=num(v);
+  if(v>=75) return {icon:'👑', name:'압도적 지지'};
+  if(v>=60) return {icon:'🔥', name:'견고한 지지'};
+  if(v>=45) return {icon:'🙂', name:'무난'};
+  if(v>=30) return {icon:'⚠️', name:'흔들림'};
+  if(v>=15) return {icon:'📉', name:'위기'};
+  return {icon:'💣', name:'사퇴 압박'};
+}
+
+/* 직책별 정치 행동 — 3선택지 현안 결재 */
+var POL_ACTIONS=[
+  {id:'audit', name:'🎤 국정감사 · 대정부 질의', min:3, once:'month',
+   desc:'정부·공기업을 추궁해 여론을 만듭니다.',
+   opts:[
+     {label:'강경 추궁', note:'성공 55% — 지지율 +6 · 인지도 +8 · 실검 1위',
+      p:0.55, eff:{approval:6,rep:8,hot:1}, txt:'질의가 터졌습니다 — 실검 1위',
+      failEff:{approval:-3,rep:2,network:-3}, failTxt:'답변에 밀려 역풍'},
+     {label:'내부 자료 폭로', note:'성공 60% — 인지도 +10 · 지지율 +4 · 실검',
+      p:0.6, eff:{approval:4,rep:10,hot:1,scandal:0.5}, txt:'폭로가 대박 — 실검 1위',
+      failEff:{scandal:1,approval:-5}, failTxt:'자료가 조작 논란에 휩싸였습니다'},
+     {label:'절충 합의', note:'지지율 +2 · 인맥 +6 · 반대파 완화',
+      eff:{approval:2,network:6,rep:1}}
+   ]},
+  {id:'district', name:'🏗️ 지역구 민원 · 국비 예산', min:1, once:'month',
+   desc:'지역 숙원 사업과 예산을 챙기면 표심이 붙습니다.',
+   opts:[
+     {label:'국비 예산 확보', note:'성공 50% — 지지율 +7 · 인맥 +4',
+      p:0.5, eff:{approval:7,network:4,cash:0}, txt:'예산을 따왔습니다 — 지역 신문 1면',
+      failEff:{approval:-3,network:-1}, failTxt:'예산 심의에서 밀렸습니다'},
+     {label:'민원 현장 해결', note:'지지율 +4 · 인맥 +2 · 인지도 +2',
+      eff:{approval:4,network:2,rep:2}},
+     {label:'다음으로 미룬다', note:'지지율 -2',
+      eff:{approval:-2}}
+   ]},
+  {id:'party', name:'🤝 여야 협상 · 계파 정치', min:2, once:'month',
+   desc:'당내 세력과 협상해 몸값을 올립니다.',
+   opts:[
+     {label:'당내 세력 규합', note:'인맥 +7 · 지지율 -1',
+      eff:{network:7,approval:-1}},
+     {label:'공천·당권 딜', note:'성공 55% — 인맥 +10 · 지지율 +3 · 현금 +3,000만',
+      p:0.55, eff:{network:10,approval:3,cash:30000000}, txt:'딜이 성사됐습니다 — 당내 입지 상승',
+      failEff:{network:-6,approval:-4}, failTxt:'딜이 새어 나가 역풍'},
+     {label:'정적 견제', note:'성공 50% — 지지율 +4 · 인지도 +3',
+      p:0.5, eff:{approval:4,rep:3,network:-3}, txt:'정적을 눌렀습니다',
+      failEff:{scandal:1,approval:-4,network:-2}, failTxt:'역공을 맞았습니다'}
+   ]},
+  {id:'chaebol', name:'💼 재벌 총수 회동 · 규제 딜', min:3, once:'month',
+   desc:'재계 순위 기업과 규제 완화·과징금 딜을 합니다.',
+   opts:[
+     {label:'규제 완화 — 후원금 받기', note:'현금 +5,000만~3억 · 지지율 -3 · 주가 +4%',
+      eff:{approval:-3,corp:0.04,donation:'chaebol',scandal:0.6}},
+     {label:'과징금 압박', note:'현금 +8,000만 · 지지율 +5 · 기업가치 -2%',
+      eff:{approval:5,rep:3,cash:80000000,corp:-0.02}},
+     {label:'공개 비판 — 포퓰리즘', note:'지지율 +3 · 인지도 +5 · 인맥 -5',
+      eff:{approval:3,rep:5,network:-5}}
+   ]},
+  {id:'defense', name:'🛡️ 청문회 · 스캔들 방어 / 여론전', min:1, once:'month',
+   desc:'스캔들이 불거졌을 때 여론을 돌립니다.',
+   opts:[
+     {label:'반박 기자회견', note:'성공 55% — 스캔들 -1 · 지지율 +3',
+      p:0.55, eff:{scandal:-1,approval:3,rep:2}, txt:'기자회견이 먹혔습니다 — 의혹 잠복',
+      failEff:{scandal:1,approval:-6}, failTxt:'질문 공세에 무너졌습니다'},
+     {label:'꼬리 자르기', note:'현금 -2,000만 · 스캔들 -1 · 인맥 -4',
+      cost:20000000, eff:{scandal:-1,network:-4,approval:-2}},
+     {label:'침묵', note:'지지율 -3 · 스캔들 유지',
+      eff:{approval:-3}}
+   ]},
+  {id:'fund', name:'💰 후원회 모금', min:2, once:'month',
+   desc:'후원금을 모아 조직·선거 자금을 만듭니다.',
+   opts:[
+     {label:'소규모 후원회', note:'현금 +500만 · 지지율 +1', eff:{cash:5000000,approval:1}},
+     {label:'기업 후원 유치', note:'현금 +3,000만 · 지지율 -2 · 스캔들 위험',
+      eff:{cash:30000000,approval:-2,scandal:0.5}},
+     {label:'후원회 열지 않음', note:'지지율 +1 · 인지도 +1 (청렴)', eff:{approval:1,rep:1}}
+   ]},
+  {id:'pardon', name:'🕊️ 특별사면 · 민생 사면', min:4, once:'month',
+   desc:'사면권을 행사해 여론을 만듭니다.',
+   opts:[
+     {label:'재계 인사 사면', note:'현금 +5,000만 · 지지율 -3 · 주가 +2%',
+      eff:{cash:50000000,approval:-3,corp:0.02}},
+     {label:'서민·소상공인 왕사면', note:'지지율 +6 · 인지도 +3',
+      eff:{approval:6,rep:3}},
+     {label:'명단 최소화', note:'지지율 -1', eff:{approval:-1}}
+   ]},
+  {id:'address', name:'🎙️ 대국민 담화', min:1, once:'month',
+   desc:'직접 국민에게 말을 겁니다.',
+   opts:[
+     {label:'현안 사과 담화', note:'성공 60% — 지지율 +5 · 스캔들 -1', p:0.6,
+      eff:{approval:5,scandal:-1}, txt:'담화가 진정성 있게 전해졌습니다',
+      failEff:{approval:-2}, failTxt:'사과가 형식적이라는 비판'},
+     {label:'비전 발표 담화', note:'지지율 +3 · 인지도 +3', eff:{approval:3,rep:3}},
+     {label:'생중계 없는 서면 발표', note:'지지율 +1', eff:{approval:1}}
+   ]},
+  {id:'sns', name:'📱 대국민 소통 · SNS 여론전', min:1, once:'day',
+   desc:'짧은 영상·라이브로 인지도를 올립니다.',
+   opts:[
+     {label:'현장 라이브', note:'지지율 +2 · 인지도 +3',
+      eff:{approval:2,rep:3}},
+     {label:'정책 브리핑 영상', note:'현금 -300만 · 지지율 +4 · 인지도 +2',
+      cost:3000000, eff:{approval:4,rep:2}},
+     {label:'무명 시절 일화 공개', note:'지지율 +1 · 인지도 +5 · 인맥 -1',
+      eff:{approval:1,rep:5,network:-1}}
+   ]}
+];
+function polActionDef(id){ for(var i=0;i<POL_ACTIONS.length;i++) if(POL_ACTIONS[i].id===id) return POL_ACTIONS[i]; return null; }
+
+/* 대통령 국정운영 — 매일 3건 결재 */
+var PRES_AGENDA=[
+  {id:'rate', icon:'🏦', title:'기준금리 · 물가 대책',
+   body:'물가가 3.4%까지 올랐습니다. 금리와 유가 대응을 결재하세요.',
+   opts:[
+     {label:'긴축 — 금리 동결·재정 감축', note:'지지율 -2 · 기업 실적 호조', eff:{approval:-2,economy:0.3}},
+     {label:'확장 — 복지 지출 확대', note:'지지율 +5 · 물가 상승', eff:{approval:5,economy:-0.2}},
+     {label:'유보 — 다음 회의로', note:'지지율 -1', eff:{approval:-1}}
+   ]},
+  {id:'strike', icon:'✊', title:'노동계 총파업 중재',
+   body:'전국 물류 노조가 총파업을 예고했습니다.',
+   opts:[
+     {label:'노동계 편에 서기', note:'지지율 +4 · 인맥 -3 · 물류비 상승', eff:{approval:4,network:-3,economy:-0.2}},
+     {label:'재계 편에 서기', note:'지지율 -4 · 후원금 +1억 · 주가 +3%', eff:{approval:-4,cash:100000000,corp:0.03}},
+     {label:'긴급 중재안 제시', note:'성공 60% — 지지율 +3 · 인맥 +4', p:0.6,
+      eff:{approval:3,network:4}, txt:'중재안이 통했습니다 — 대화의 정치',
+      failEff:{approval:-3,economy:-0.3}, failTxt:'파업이 확대됐습니다'}
+   ]},
+  {id:'diplo', icon:'🌐', title:'정상회담 · 외교 현안',
+   body:'주요국 정상과 통상 현안을 논의할 차례입니다.',
+   opts:[
+     {label:'경제 사절단 파견', note:'현금 -2억 · 수출 활로 · 지지율 +2', cost:200000000, eff:{approval:2,economy:0.3}},
+     {label:'안보 우선 발언', note:'지지율 +3 · 인맥 -1', eff:{approval:3,network:-1}},
+     {label:'일정 연기', note:'지지율 -2', eff:{approval:-2}}
+   ]},
+  {id:'bill', icon:'📜', title:'핵심 법안 처리',
+   body:'여야 원내대표가 법안 처리를 놓고 힘을 겨루고 있습니다.',
+   opts:[
+     {label:'여당 단독 처리', note:'성공 55% — 지지율 +4 · 인맥 -3', p:0.55,
+      eff:{approval:4,network:-3,bill:1}, txt:'법안이 통과됐습니다',
+      failEff:{approval:-4,network:-2}, failTxt:'강행 처리에 역풍'},
+     {label:'여야 합의 처리', note:'인맥 +5 · 지지율 +1', eff:{network:5,approval:1,bill:1}},
+     {label:'보류', note:'지지율 -1', eff:{approval:-1}}
+   ]},
+  {id:'person', icon:'🧑‍⚖️', title:'장관 · 검찰총장 인사',
+   body:'장관 자리 두 곳과 검찰총장 인선을 결재해야 합니다.',
+   opts:[
+     {label:'강경파 기용', note:'지지율 +2 · 인맥 -3 · 사정 장악', eff:{approval:2,network:-3}},
+     {label:'측근 기용', note:'인맥 +6 · 인지도 -2', eff:{network:6,rep:-2}},
+     {label:'능력 우선 기용', note:'지지율 +3 · 인지도 +2', eff:{approval:3,rep:2}}
+   ]},
+  {id:'pardon', icon:'🕊️', title:'특별사면 · 민생 대책',
+   body:'광복절 특별사면 대상 명단이 올라왔습니다.',
+   opts:[
+     {label:'재계 인사 사면', note:'후원금 +5,000만 · 지지율 -3 · 주가 +2%', eff:{cash:50000000,approval:-3,corp:0.02}},
+     {label:'서민·소상공인 왕사면', note:'지지율 +6 · 인지도 +3', eff:{approval:6,rep:3}},
+     {label:'명단 최소화', note:'지지율 -1', eff:{approval:-1}}
+   ]}
+];
+function presAgendaDef(id){ for(var i=0;i<PRES_AGENDA.length;i++) if(PRES_AGENDA[i].id===id) return PRES_AGENDA[i]; return null; }
+
+/* 정치 실검 문구 */
+var POL_HOT_WORDS=['국정감사 폭탄발언','대정부질의 직격탄','예산 확보 쾌거','원내대표 담판','청문회 반전','재벌 회동 논란','긴급 기자회견','민생 대책 발표'];
+
+/* ---------------- 도어(집) 등급별 차고 ---------------- */
+var GARAGE_MAX=8;   /* 넉넉한 차고 슬롯 — 실질적으로 제한 없음 */
+
+/* =========================================================================
    STATE
    ========================================================================= */
 var S=null;
 var UI={tab:'home', sub:{}};
+
+/* =========================================================================
+   🚗 차고 (v1.4) — S.cars 배열 + 대표 차량 S.activeCarId
+   기존 코드가 읽는 S.car 는 "대표 차량"을 돌려주는 접근자로 유지한다.
+   ========================================================================= */
+function normCar(c){
+  if(!c||typeof c!=='object') return null;
+  var d=carDef(c.id)||carDef('walk');
+  if(!c.id||c.id==='walk') return null;
+  var price=num(c.price,d.price);
+  return {id:c.id, name:c.name||d.name, price:price, upkeep:num(c.upkeep,d.upkeep),
+    charm:num(c.charm,d.charm), icon:c.icon||d.icon,
+    tax:num(c.tax,Math.round(price*0.0018)), day:num(c.day,0)};
+}
+function carById(s,id){
+  s=s||S; if(!s||!s.cars) return null;
+  for(var i=0;i<s.cars.length;i++) if(s.cars[i]&&s.cars[i].id===id) return s.cars[i];
+  return null;
+}
+function activeCarOf(s){
+  s=s||S; if(!s||!s.cars||!s.cars.length) return null;
+  for(var i=0;i<s.cars.length;i++) if(s.cars[i]&&s.cars[i].id===s.activeCarId) return s.cars[i];
+  return s.cars[0];
+}
+function activeCar(){ return activeCarOf(S); }
+function setCarCompat(s,v){
+  s.cars=s.cars||[];
+  if(!v){ s.cars=[]; s.activeCarId=null; return; }
+  var n=normCar(v);
+  if(!n){ s.cars=[]; s.activeCarId=null; return; }
+  var cur=carById(s,n.id);
+  if(cur){ for(var k in n) cur[k]=n[k]; }
+  else s.cars.push(n);
+  s.activeCarId=n.id;
+}
+function attachCar(s){
+  if(!s||typeof s!=='object') return s;
+  if(Object.prototype.hasOwnProperty.call(s,'car')){
+    var legacy=s.car; delete s.car;
+    if(legacy&&(!s.cars||!s.cars.length)){ var n0=normCar(legacy); if(n0){ s.cars=[n0]; s.activeCarId=n0.id; } }
+  }
+  if(!s.cars||typeof s.cars.length!=='number') s.cars=[];
+  try{
+    Object.defineProperty(s,'car',{
+      configurable:true, enumerable:true,
+      get:function(){ return activeCarOf(s); },
+      set:function(v){ setCarCompat(s,v); }
+    });
+  }catch(e){}
+  return s;
+}
+function normGarage(s){
+  s.cars=(s.cars||[]).map(normCar).filter(function(x){ return !!x; });
+  if(!s.cars.length){ s.activeCarId=null; return; }
+  if(!carById(s,s.activeCarId)) s.activeCarId=s.cars[0].id;
+}
 
 function newState(g){
   g=g||rollGacha();
   var age=g.age||rint(20,25);
   var hm=homeDef(g.home.id)||homeDef('ban');
   var cm=carDef(g.car.id)||carDef('walk');
+  var c0= cm.id==='walk'? null : {id:cm.id, name:cm.name, price:cm.price, upkeep:cm.upkeep,
+      charm:cm.charm, icon:cm.icon, tax:Math.round(cm.price*0.0018), day:0};
   var s={
     v:SAVE_VERSION, app:'real-life-tycoon', day:0, name:'찬우', age0:age,
     gacha:{edu:g.edu.id, wealth:g.wealth.id, home:g.home.id, car:g.car.id, look:g.look.id},
@@ -1103,8 +1576,8 @@ function newState(g){
     job:null, jobHist:[], biz:[],
     holdings:{}, coins:{}, deposits:[], props:[], list:[], listMonth:-1,
     home:{id:hm.id, name:hm.name, type:hm.type, rent:hm.rent, maint:hm.maint, dep:hm.dep, value:hm.value},
-    car: cm.id==='walk'? null : {id:cm.id, name:cm.name, price:cm.price, upkeep:cm.upkeep,
-      charm:cm.charm, icon:cm.icon, tax:Math.round(cm.price*0.0018)},
+    car: c0,
+    cars: c0?[c0]:[], activeCarId: c0?c0.id:null,
     wear:{clothes:'',shoes:'',watch:'',glasses:''},
     family:{dating:null, married:false, spouse:null, kids:[], marriedDay:0, lastCoupleDay:0, divorceDay:null},
     look:{base:g.look.base, bonus:0, care:{}, surg:[], healUntil:0, lastCare:0},
@@ -1126,6 +1599,7 @@ function newState(g){
   }
   s.mp=mpDefault();
   s.news=[{t:0, txt:'만 '+age+'세 · 통장 '+short(g.wealth.cash)+'원. 이제 내 인생은 내가 꾸린다.', tone:'info'}];
+  attachCar(s);
   return s;
 }
 
@@ -1147,10 +1621,36 @@ function saveSlot(i){
 }
 function loadSlot(i){ var r=storeGet(KEY_SLOT+i); if(!r) return null; try{ return migrate(JSON.parse(r)); }catch(e){ return null; } }
 function loadAuto(){ var r=storeGet(KEY_AUTO); if(!r) return null; try{ return migrate(JSON.parse(r)); }catch(e){ return null; } }
+function polFix(p){
+  if(!p||!p.office) return null;
+  p.since=num(p.since,0);
+  if(p.approval==null) p.approval=50;
+  p.approval=clamp(num(p.approval),0,100);
+  p.scandal=clamp(num(p.scandal,0),0,5);
+  if(!p.acts||typeof p.acts!=='object') p.acts={};
+  if(!p.agenda||typeof p.agenda!=='object') p.agenda={day:-1,items:[],done:[]};
+  if(p.hot===undefined) p.hot=null;
+  p.bills=num(p.bills,0);
+  return p;
+}
 function migrate(o){
   if(!o||typeof o!=='object') return null;
   var s=newState({edu:GACHA.edu[2],wealth:GACHA.wealth[1],home:GACHA.home[1],car:GACHA.car[1],look:GACHA.look[1],age:o.age0||24});
-  for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k)) s[k]=o[k]; }
+  var rawCars=o.cars, rawCar=o.car, rawActive=o.activeCarId;
+  for(var k in o){
+    if(!Object.prototype.hasOwnProperty.call(o,k)) continue;
+    if(k==='car'||k==='cars'||k==='activeCarId') continue;
+    s[k]=o[k];
+  }
+  /* 🚗 차고 마이그레이션 — v1.3 이하(S.car 단일 객체) 세이브를 S.cars 로 승격 */
+  var list=[];
+  if(rawCars&&typeof rawCars.length==='number'){
+    for(var ci=0;ci<rawCars.length;ci++){ var nc=normCar(rawCars[ci]); if(nc) list.push(nc); }
+  }
+  if(!list.length&&rawCar){ var nc2=normCar(rawCar); if(nc2) list.push(nc2); }
+  s.cars=list;
+  s.activeCarId=(rawActive&&carById(s,rawActive))?rawActive:(list.length?list[0].id:null);
+  normGarage(s);
   s.health=s.health||{fat:18,cond:95,mental:78,sick:0};
   s.health.mental=num(s.health.mental,78);
   s.look=s.look||{base:45,bonus:0,care:{},surg:[],healUntil:0,lastCare:0};
@@ -1171,6 +1671,12 @@ function migrate(o){
     b.rnd=clamp(num(b.rnd,0),0,RND_MAX);
     if(!b.taxMode) b.taxMode='honest';
     if(b.ipo===undefined) b.ipo=null;
+    b.morale=clamp(num(b.morale,60),0,100);
+    b.revMod=num(b.revMod,1); b.revUntil=num(b.revUntil,0);
+    b.cogsMod=num(b.cogsMod,0); b.cogsUntil=num(b.cogsUntil,0);
+    if(b.issue===undefined) b.issue=null;
+    if(!b.cool||typeof b.cool!=='object') b.cool={};
+    if(b.wageMod===undefined) b.wageMod=0;
   });
   s.subs=s.subs||[]; s.spy=s.spy||{};
   if(s.famBiz){
@@ -1183,7 +1689,14 @@ function migrate(o){
     if(!s.famBiz.hp) s.famBiz.hp=100;
     if(!s.famBiz.rating) s.famBiz.rating=4.3;
     if(!s.famBiz.baseProfit) s.famBiz.baseProfit=num(s.famBiz.profit,2000000);
+    s.famBiz.morale=clamp(num(s.famBiz.morale,60),0,100);
+    s.famBiz.revMod=num(s.famBiz.revMod,1); s.famBiz.revUntil=num(s.famBiz.revUntil,0);
+    s.famBiz.cogsMod=num(s.famBiz.cogsMod,0); s.famBiz.cogsUntil=num(s.famBiz.cogsUntil,0);
+    if(s.famBiz.issue===undefined) s.famBiz.issue=null;
+    if(!s.famBiz.cool||typeof s.famBiz.cool!=='object') s.famBiz.cool={};
+    if(s.famBiz.wageMod===undefined) s.famBiz.wageMod=0;
   }
+  s.pol=polFix(s.pol);
   s.holdings=s.holdings||{}; s.coins=s.coins||{};
   s.corps=s.corps||{}; s.chat=s.chat||{};
   if(s.flags&&s.flags.msgDay&&typeof s.flags.msgDay!=='object') s.flags.msgDay={};
@@ -1239,7 +1752,11 @@ function bizEarnValue(b){
   return Math.round(Math.max(0,p.net)*12*per);
 }
 function bizValuePer(b){ return Math.max(bizAssetValue(b),bizEarnValue(b)); }
-function carValue(){ return S.car? Math.round(num(S.car.price)*0.68):0; }
+function carValue(){ return Math.round(sum(S.cars||[],function(c){ return num(c.price)*0.68; })); }
+function carUpkeepTotal(){ return Math.round(sum(S.cars||[],function(c){ return num(c.upkeep); })+garageParkingFee()); }
+function activeCarRank(){ var c=activeCar(); return c?carRank(c.id):0; }
+function charmBonus(){ var c=activeCar(); return c?Math.round(num(c.charm)*8)/10:0; }
+function appealScore(){ return Math.round(clamp(lookScore()+charmBonus(),0,120)); }
 function homeValue(){ return S.home.type==='own'? num(S.home.value) : num(S.home.dep); }
 function debtTotal(){ return Math.round(sum(S.loans,function(l){ return num(l.bal); })); }
 function netWorth(){ return Math.round(num(S.cash)+stockValue()+coinValue()+depositValue()+propValue()+bizValue()+famBizValue()+carValue()+homeValue()+corpValue()-debtTotal()); }
@@ -1252,7 +1769,7 @@ function unemployed(){ return !S.job && !S.biz.length; }
 function livingBase(){
   var food=380000, fun=250000, trans=120000;
   if(unemployed()||num(S.cash)<500000){ food=260000; fun=90000; trans=150000; }
-  if(S.car) trans=70000;
+  if((S.cars||[]).length) trans=70000;
   return {food:food, trans:trans, phone:70000, goods:60000, fun:fun, ins:70000};
 }
 function kidCost(k){
@@ -1299,15 +1816,21 @@ function bizPnL(b,actual){
   var rndLv=clamp(num(b.rnd,0),0,RND_MAX);
   var rndMult=1+rndMarginBonus(rndLv);
   var promo=b.boost?1.12:1;
+  var morale=clamp(num(b.morale,60),0,100);
+  var moraleMult=0.90+0.20*(morale/100);            /* 사기 0 → ×0.90 · 100 → ×1.10 */
+  var revMod=(num(b.revUntil,0)>S.day)?num(b.revMod,1):1;
+  var cogsAdd=(num(b.cogsUntil,0)>S.day)?num(b.cogsMod,0):0;
   var varf=actual?rnd(-0.2,0.2):0;
-  var gross=num(eco.margin)*branchRevMult(n)*cap*season*market*(1+varf)*hp*rating*exMult*rndMult*promo;
-  var cogsRate=bizCogs(eco);
+  var gross=num(eco.margin)*branchRevMult(n)*cap*season*market*(1+varf)*hp*rating*exMult*rndMult*promo*revMod*moraleMult;
+  var cogsBase=bizCogs(eco);
+  var cogsRate=clamp(cogsBase+cogsAdd,0.02,0.97);
+  if(cogsRate!==cogsBase) gross*=(1-cogsRate)/Math.max(0.05,1-cogsBase);   /* 원가율 변화 → 매출총이익 변화 */
   var revenue=gross/Math.max(0.05,1-cogsRate);
   var cogs=revenue-gross;
   var fee=gross*num(eco.fee);
   var rent=num(eco.rent)*branchRentMult(n);
   var util=num(eco.util)*branchUtilMult(n);
-  var pay=staff*num(eco.staffWage)*1.14;
+  var pay=staff*num(eco.staffWage)*(1+num(b.wageMod,0))*1.14;
   var retire=pay/12;
   var execPay=execPayroll(b);
   var pretax=gross-fee-rent-util-pay-retire-execPay;
@@ -1316,6 +1839,7 @@ function bizPnL(b,actual){
   return {eco:eco, n:n, staff:staff, need:need, cap:cap, capMax:capMax,
     season:season, market:market, rating:clamp(num(b.rating,4.3),2,5), hp:clamp(num(b.hp,100),40,100),
     exMult:exMult, rndMult:rndMult, promo:promo, rnd:rndLv, byBranch:branchRevMult(n),
+    morale:morale, moraleMult:moraleMult, revMod:revMod, cogsAdd:cogsAdd, cogsRate:cogsRate,
     revenue:Math.round(revenue), cogs:Math.round(cogs), gross:Math.round(gross),
     fee:Math.round(fee), rent:Math.round(rent), util:Math.round(util),
     pay:Math.round(pay), retire:Math.round(retire), execPay:Math.round(execPay),
@@ -1378,7 +1902,8 @@ function flow(actual){
   out.push({id:'gift',k:'경조사비',v:actual?rint(0,300000):150000,tag:'사회'});
   var kc=kidsCost(); if(kc>0) out.push({id:'kid',k:'자녀 양육·교육',v:kc,tag:'가족'});
   var cs=childSupport(); if(cs>0) out.push({id:'csp',k:'자녀 양육비 (이혼)',v:cs,tag:'가족'});
-  if(S.car) out.push({id:'car',k:'차량 유지비',v:num(S.car.upkeep),tag:'차량'});
+  var cN=(S.cars||[]).length;
+  if(cN>0) out.push({id:'car',k:'차량 유지비 ('+cN+'대)',v:carUpkeepTotal(),tag:'차량'});
   for(var k in S.look.care){ if(!S.look.care[k]) continue; var c=careDef(k); if(c) out.push({id:'care'+k,k:c.name,v:c.cost,tag:'관리'}); }
   var interest=0, principal=0;
   S.loans.forEach(function(l){ if(num(l.bal)<=0) return;
@@ -1577,6 +2102,7 @@ function settleMonth(){
   }
   /* 현직 정치인 — 재임 중 인지도 상승 */
   if(S.pol&&S.pol.office) S.spec.rep=clamp(num(S.spec.rep)+1,0,100);
+  monthlyPolitics();
   /* 가족 */
   if(S.family.married&&S.family.spouse){
     var sp=S.family.spouse, lc=num(S.family.lastCoupleDay,S.family.marriedDay||0);
@@ -2045,11 +2571,15 @@ ACT.runOffice=function(el){
   var p=clamp(st.base+(num(S.spec.network)-st.need.network)/150+(num(S.spec.rep)-st.need.rep)/150,0.03,0.75);
   var won=chance(p);
   if(won){
-    S.pol={office:st.id,since:S.day}; addRep(8); addNetwork(4);
+    S.pol=polFix({office:st.id,since:S.day,party:'개혁당',
+      approval:clamp(45+(num(S.spec.rep)-st.need.rep)*0.4,30,72),
+      scandal:0,bills:0,acts:{},agenda:{day:-1,items:[],done:[]},hot:null});
+    addRep(8); addNetwork(4);
     news(st.name+' 당선! 월 보수 '+short(st.salary)+'원 · 인지도 +8','good');
     save(true); render();
     openSheet('<h3>🎉 '+st.icon+' '+esc(st.name)+' 당선 확정!</h3><p class="lead">축하합니다! 지금부터 <b>현직 집무실</b> 권한을 행사할 수 있습니다.</p>'+
-      row('월 보수',wonShort(st.salary),'pos')+row('인지도·인맥','인지도 +8 · 인맥 +4','good')+
+      row('월 보수',wonShort(st.salary),'pos')+row('초기 지지율',Math.round(S.pol.approval)+'%')+row('인지도·인맥','인지도 +8 · 인맥 +4','good')+
+      '<div class="note good" style="margin-top:8px"><span class="ic">🏛️</span><div>집무실에서 <b>국정감사·예산 확보·계파 협상·재벌 회동·청문회 방어</b> 같은 정치 행동을 할 수 있습니다.</div></div>'+
       '<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">집무실로 들어가기</button>');
   } else {
     addRep(2); news(st.name+' 낙선 — 선거비용 '+short(st.cost)+'원 손실 (인지도 +2)','bad');
@@ -2456,24 +2986,38 @@ ACT.sheetSellHome=function(){
     '<button class="btn danger full" data-act="sellHome" style="margin-top:10px">정리 확정</button>'+
     '<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">취소</button>');
 };
-ACT.sheetSellCar=function(){
-  if(!S.car) return toast('보유한 차가 없습니다','info');
-  var trade=Math.round(num(S.car.price)*0.62);
-  openSheet('<h3>'+esc(S.car.name)+' 매각</h3><p class="lead">중고 시세 62%로 바로 넘깁니다.</p>'+
+ACT.sheetSellCar=function(el){
+  var id=el&&el.getAttribute?(el.getAttribute('data-id')||''):'';
+  var car=id?carById(S,id):activeCar();
+  if(!car) return toast('보유한 차가 없습니다','info');
+  var trade=Math.round(num(car.price)*0.62);
+  openSheet('<h3>'+esc(car.name)+' 매각</h3><p class="lead">중고 시세 62%로 바로 넘깁니다. 차고에서 이 차만 빠집니다.</p>'+
     row('매각 대금','+'+wonShort(trade),'pos')+
-    row('월 유지비 절감',wonShort(S.car.upkeep)+' → 0','pos')+
-    row('매력 보너스','-'+S.car.charm,'neg')+
-    '<div class="note" style="margin-top:8px"><span class="ic">🚗</span><div>차가 없으면 소개팅 A·S급 기준을 못 맞추고, 드라이브 데이트도 할 수 없습니다.</div></div>'+
-    '<button class="btn danger full" data-act="sellCar" style="margin-top:10px">매각 확정</button>'+
+    row('월 유지비 절감',wonShort(car.upkeep)+' → 0','pos')+
+    row('매력 보너스','-'+car.charm,'neg')+
+    row('남는 차량',String((S.cars||[]).length-1)+'대')+
+    '<div class="note" style="margin-top:8px"><span class="ic">🚗</span><div>차가 없거나 대표 차량이 낮으면 소개팅 A·S급 기준을 못 맞추고, 드라이브 데이트도 할 수 없습니다. 할부금은 매각 후에도 남습니다.</div></div>'+
+    '<button class="btn danger full" data-act="sellCar" data-id="'+car.id+'" style="margin-top:10px">매각 확정</button>'+
     '<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">취소</button>');
 };
-ACT.sellCar=function(){
-  if(!S.car) return toast('보유한 차가 없습니다','info');
-  var trade=Math.round(num(S.car.price)*0.62);
+ACT.sellCar=function(el){
+  var id=el&&el.getAttribute?(el.getAttribute('data-id')||''):'';
+  var car=id?carById(S,id):activeCar();
+  if(!car) return toast('보유한 차가 없습니다','info');
+  var trade=Math.round(num(car.price)*0.62);
   S.cash+=trade;
-  for(var i=0;i<S.loans.length;i++) if(S.loans[i].kind==='car'){ S.loans.splice(i,1); break; }
-  news(S.car.name+' 매각 +'+short(trade)+'원','info');
-  S.car=null; save(true); render();
+  S.cars=(S.cars||[]).filter(function(c){ return c.id!==car.id; });
+  if(S.activeCarId===car.id) S.activeCarId=(S.cars.length?S.cars[0].id:null);
+  news(car.name+' 매각 +'+short(trade)+'원 — 차고 '+S.cars.length+'대','info');
+  closeSheet(); save(true); render();
+};
+/* 🔑 오늘 탈 차 (대표 차량) 바꿔 타기 */
+ACT.setActiveCar=function(el){
+  var id=el.getAttribute('data-id'), car=carById(S,id);
+  if(!car) return toast('차고에 없는 차량입니다','bad');
+  S.activeCarId=id;
+  news('오늘 탈 차 — '+car.name+' (매력 +'+car.charm+')','good');
+  save(true); render(); toast('🔑 '+car.name+' 로 변경','good');
 };
 ACT.moveHome=function(el){
   var hd=homeDef(el.getAttribute('data-id')); if(!hd) return;
@@ -2506,49 +3050,48 @@ ACT.moveHome=function(el){
   closeSheet(); save(true); render();
 };
 
-/* ---------------- 차 ---------------- */
+/* ---------------- 차 (v1.4 멀티 차고) ---------------- */
+function carOwned(id){ return !!carById(S,id); }
 ACT.sheetCar=function(el){
   var cd=carDef(el.getAttribute('data-id')); if(!cd) return;
   var price=cd.price, h='<h3>'+cd.icon+' '+cd.name+'</h3><p class="lead">'+cd.note+'</p>';
   h+='<div class="kv"><span class="k">차량 가격</span><span class="v n">'+wonShort(price)+'</span></div>';
   h+='<div class="kv"><span class="k">월 유지비 (보험·유류·정비·세금)</span><span class="v n">'+wonShort(cd.upkeep)+'</span></div>';
   h+='<div class="kv"><span class="k">매력 보너스</span><span class="v n">+'+cd.charm+'</span></div>';
-  h+='<div class="hr-s"></div>';
-  if(price===0){
-    h+='<button class="btn pri full" data-act="buyCar" data-id="walk">차 없이 다니기</button>';
-  } else {
-    if(S.cash>=price) h+='<button class="btn pri full" data-act="buyCar" data-id="'+cd.id+'">현금 구매</button>';
-    var monthly=loanDue({bal:Math.round(price*0.8*1.05),rate:5.5,months:60});
-    h+='<button class="btn '+(S.cash>=price?'ghost':'pri')+' full" data-act="buyCar" data-id="'+cd.id+'" data-fin="1" style="margin-top:6px">할부 (60개월 · 월 '+short(monthly)+')</button>';
+  if(price<=0){ openSheet(h+'<div class="note" style="margin-top:8px"><span class="ic">🚶</span><div>보유 차량이 없으면 뚜벅이가 됩니다 — 차고에서 마지막 차를 매각하면 돌아갑니다.</div></div><button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>'); return; }
+  if(carOwned(cd.id)){
+    h+='<div class="note good" style="margin-top:8px"><span class="ic">🚗</span><div>이미 차고에 있습니다. <b>오늘 탈 차</b>로 지정하면 매력·소개팅 반응에 반영됩니다.</div></div>';
+    h+='<button class="btn pri full" data-act="setActiveCar" data-id="'+cd.id+'" style="margin-top:8px">🔑 오늘 탈 차로 지정</button>';
+    h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
+    return openSheet(h);
   }
+  h+='<div class="hr-s"></div>';
+  h+='<div class="mini" style="margin-bottom:6px">구매해도 기존 차는 팔리지 않고 차고에 그대로 남습니다 ('+((S.cars||[]).length)+'/'+GARAGE_MAX+'대 보유)</div>';
+  if(num(S.cash)>=price) h+='<button class="btn pri full" data-act="buyCar" data-id="'+cd.id+'">현금 구매 — 차고에 추가</button>';
+  var monthly=loanDue({bal:Math.round(price*0.8*1.05),rate:5.5,months:60});
+  h+='<button class="btn '+(num(S.cash)>=price?'ghost':'pri')+' full" data-act="buyCar" data-id="'+cd.id+'" data-fin="1" style="margin-top:6px">할부 (60개월 · 월 '+short(monthly)+')</button>';
   openSheet(h);
 };
 ACT.buyCar=function(el){
-  var cd=carDef(el.getAttribute('data-id')); if(!cd) return;
+  var cd=carDef(el.getAttribute('data-id')); if(!cd||num(cd.price)<=0) return;
   var fin=el.getAttribute('data-fin')==='1';
-  var trade=S.car?Math.round(num(S.car.price)*0.62):0;
-  if(cd.price===0){
-    if(S.car){ S.cash+=trade; news('기존 차 매각 +'+short(trade)+'원','info'); }
-    for(var k=0;k<S.loans.length;k++) if(S.loans[k].kind==='car'){ S.loans.splice(k,1); break; }
-    S.car=null; closeSheet(); save(true); render(); return;
-  }
-  var avail=num(S.cash)+trade, down=Math.round(cd.price*0.2);
-  if(fin){ if(avail<down) return toast('선수금 20% ('+wonShort(down)+') 필요','bad'); }
-  else if(avail<cd.price) return toast('현금 부족 ('+wonShort(cd.price-avail)+' 더 필요)','bad');
-  if(S.car){
-    S.cash+=trade;
-    news('기존 차 매각 +'+short(trade)+'원','info');
-    for(var m=0;m<S.loans.length;m++) if(S.loans[m].kind==='car'){ S.loans.splice(m,1); break; }
-  }
+  if(carOwned(cd.id)) return toast('이미 보유한 차량입니다','info');
+  S.cars=S.cars||[];
+  if(S.cars.length>=GARAGE_MAX) return toast('차고가 가득 찼습니다 ('+GARAGE_MAX+'대 최대)','bad');
+  var down=Math.round(cd.price*0.2);
+  if(fin){ if(num(S.cash)<down) return toast('선수금 20% ('+wonShort(down)+') 필요','bad'); }
+  else if(num(S.cash)<cd.price) return toast('현금 부족 ('+wonShort(cd.price-num(S.cash))+' 더 필요)','bad');
   if(fin){
     S.cash-=down;
     S.loans.push({id:uid('l'),kind:'car',name:cd.name+' 할부',bal:Math.round(cd.price*0.8*1.05),rate:5.5,months:60,day:S.day});
   } else {
     S.cash-=cd.price;
   }
-  S.car={id:cd.id,name:cd.name,price:cd.price,upkeep:cd.upkeep,charm:cd.charm,icon:cd.icon,tax:Math.round(cd.price*0.0018)};
-  news(cd.name+' 구매 완료','good');
+  S.cars.push({id:cd.id,name:cd.name,price:cd.price,upkeep:cd.upkeep,charm:cd.charm,icon:cd.icon,tax:Math.round(cd.price*0.0018),day:S.day});
+  S.activeCarId=cd.id;
+  news(cd.name+' 구매 — 차고 '+S.cars.length+'대 (대표 차량으로 설정)','good');
   closeSheet(); save(true); render();
+  toast(cd.name+' 차고에 추가 · 오늘 탈 차로 설정','good');
 };
 
 /* ---------------- 컨디션·멘탈 시트 ---------------- */
@@ -2569,11 +3112,15 @@ ACT.sheetCare=function(){
 /* ---------------- 옷 ---------------- */
 ACT.buyFashion=function(el){
   var f=fashionDef(el.getAttribute('data-id')); if(!f) return;
+  if((S.wear||{})[f.cat]===f.id) return toast('이미 착용 중입니다','info');
   if(S.cash<f.price) return toast('현금 부족','bad');
   S.cash-=f.price;
+  S.wear=S.wear||{};
   S.wear[f.cat]=f.id;
-  news(f.name+' 구매 — 스타일 상승','good');
+  var st=outfitStyleOf(f.cat==='clothes'?f.id:'');
+  news(f.name+' 구매·착용 — 캐릭터에 반영 ('+st.name+' 룩 · 스타일 +'+fashionCharm()+')','good');
   save(true); render();
+  toast(f.name+' 착용 — 캐릭터가 바뀌었습니다','good');
 };
 
 /* ---------------- 외모 ---------------- */
@@ -2645,7 +3192,7 @@ ACT.tryMatch=function(el){
 ACT.sheetDate=function(el){
   var c=courseDef(el.getAttribute('data-id')); if(!c) return;
   var d=S.family.dating; if(!d) return;
-  if(c.id==='drive'&&!S.car) return toast('차가 있어야 드라이브를 갈 수 있습니다','bad');
+  if(c.id==='drive'&&!activeCar()) return toast('차가 있어야 드라이브를 갈 수 있습니다','bad');
   if(S.cash<c.cost) return toast('데이트 비용 '+short(c.cost)+'원 부족','bad');
   if(!useLifeAP(1)) return;
   S.cash-=c.cost;
@@ -2765,7 +3312,7 @@ ACT.tryKid=function(){
 ACT.danggeun=function(){
   var h='<h3>🥕 당근 — 급처분</h3><p class="lead">시세의 65~75%로 바로 팔 수 있습니다. 급할수록 손해.</p>';
   var items=[];
-  if(S.car) items.push({id:'car',name:S.car.name,price:Math.round(num(S.car.price)*0.62)});
+  (S.cars||[]).forEach(function(c){ items.push({id:'car_'+c.id,name:c.name,price:Math.round(num(c.price)*0.62)}); });
   items.push({id:'phone',name:'아이폰 15 (중고)',price:520000});
   ['watch','glasses','clothes'].forEach(function(cat){
     var f=fashionDef(S.wear[cat]); if(f) items.push({id:'wear_'+cat,name:f.name,price:Math.round(f.price*0.6)});
@@ -2779,9 +3326,13 @@ ACT.danggeun=function(){
 };
 ACT.sellItem=function(el){
   var id=el.getAttribute('data-id');
-  if(id==='car'&&S.car){ S.cash+=Math.round(num(S.car.price)*0.62); S.car=null;
-    for(var i=0;i<S.loans.length;i++) if(S.loans[i].kind==='car'){ S.loans.splice(i,1); break; }
-    news('차량 급처분','info'); }
+  if(id.indexOf('car_')===0){
+    var cid=id.slice(4), cc=carById(S,cid);
+    if(cc){ S.cash+=Math.round(num(cc.price)*0.62);
+      S.cars=(S.cars||[]).filter(function(z){ return z.id!==cc.id; });
+      if(S.activeCarId===cc.id) S.activeCarId=(S.cars.length?S.cars[0].id:null);
+      news(cc.name+' 급처분','info'); }
+  }
   else if(id==='phone'){ S.cash+=520000; news('아이폰 급처분 +52만','info'); }
   else if(id.indexOf('wear_')===0){ var cat=id.slice(5), f=fashionDef(S.wear[cat]);
     if(f){ S.cash+=Math.round(f.price*0.6); S.wear[cat]=''; news(f.name+' 중고 판매','info'); } }
@@ -3104,19 +3655,20 @@ function homeImg(){
   if(r<=9) return 'assets/home_gangnam.jpg';
   return 'assets/home_pent.jpg';
 }
-function carImg(){
-  if(!S.car) return 'assets/car_walk.jpg';
-  var r=carRank(S.car.id);
+function carImgOf(car){
+  if(!car) return 'assets/car_walk.jpg';
+  var r=carRank(car.id);
   if(r<=2) return 'assets/car_light.jpg';
   if(r<=6) return 'assets/car_sedan.jpg';
   if(r<=9) return 'assets/car_import.jpg';
   return 'assets/car_super.jpg';
 }
+function carImg(){ return carImgOf(activeCar()); }
 function sceneCard(){
   var h='<div class="scene-card" data-act="go" data-tab="assets" data-sub="home">';
   h+='<div class="scene-half"><img src="'+homeImg()+'" alt=""><div class="scene-lab"><div class="k">MY HOME</div><div class="v">'+esc(S.home.name)+'</div></div></div>';
   h+='<div class="scene-div"></div>';
-  h+='<div class="scene-half"><img src="'+carImg()+'" alt=""><div class="scene-lab"><div class="k">MY CAR</div><div class="v">'+(S.car?esc(S.car.name):'뚜벅이')+'</div></div></div>';
+  h+='<div class="scene-half"><img src="'+carImg()+'" alt=""><div class="scene-lab"><div class="k">MY CAR'+((S.cars||[]).length>1?' · '+S.cars.length+'대':'')+'</div><div class="v">'+(activeCar()?esc(activeCar().name):'뚜벅이')+'</div></div></div>';
   return h+'</div>';
 }
 
@@ -3153,11 +3705,13 @@ function flowChart(){
 function pageHome(){
   var g=lookGradeNow(), t=tierOf(), c=calOf(S.day), dim=dayInMonth(S.day);
   var healing=S.look.healUntil>S.day;
+  var av=avatarInfo();
   var h='<div class="screen">';
   /* 프로필 */
   h+='<div class="hero">';
-  h+='<div class="hero-photo '+(healing?'healing':'')+'"><img src="'+g.img+'" alt="'+g.name+'">';
+  h+='<div class="hero-photo '+(healing?'healing ':'')+(av.aura?'aura-'+av.aura:'')+'" data-act="goWear"><img src="'+av.img+'" alt="'+g.name+'">';
   h+='<div class="hero-badge" style="color:'+g.color+'">'+g.icon+' '+g.name+'</div>';
+  if(av.style.id!=='basic') h+='<div class="hero-style">'+av.style.icon+' '+av.style.name+'</div>';
   if(healing) h+='<div class="heal-tag">회복 '+Math.max(0,S.look.healUntil-S.day)+'일</div>';
   h+='</div>';
   h+='<div class="hero-info">';
@@ -3166,6 +3720,8 @@ function pageHome(){
   h+='<div class="hero-tags">';
   h+='<span class="tag '+(S.job?'em':'')+'">'+(S.job?S.job.name+' '+S.job.pos:(S.biz.length?S.biz[0].name:'무직'))+'</span>';
   h+='<span class="tag '+(num(S.credit)>=700?'em':num(S.credit)>=550?'gold':'red')+'">신용 '+Math.round(S.credit)+'</span>';
+  h+='<span class="tag">'+(activeCar()?'🔑 '+esc(activeCar().name):'🚶 뚜벅이')+'</span>';
+  av.accs.forEach(function(a){ h+='<span class="tag'+(a.lux?' gold':'')+'" title="'+esc(a.label)+'">'+a.icon+'</span>'; });
   h+='</div>';
   h+='<div class="hero-date">'+c.y+'년 '+c.m+'월 '+c.d+'일 <span>/ 20일</span></div>';
   h+='</div></div>';
@@ -3455,37 +4011,62 @@ function homePage(){
   return card('내 집','주거 사다리',h,'🏠');
 }
 function carPage(){
-  var h='';
-  if(S.car){
-    h+=row('내 차',esc(S.car.name),'pos');
-    h+=row('월 유지비',wonShort(S.car.upkeep));
-    h+=row('매력 보너스','+'+S.car.charm);
-    h+='<div class="btn-row" style="margin-top:8px"><button class="btn danger" data-act="sheetSellCar">내 차 팔기 (+'+short(Math.round(num(S.car.price)*0.62))+'원)</button></div>';
+  var cars=S.cars||[], h='', ac=activeCar();
+  h+='<div class="inv-h">🚗 내 차고 <span>'+cars.length+'/'+GARAGE_MAX+'대 · 월 유지비 '+wonShort(carUpkeepTotal())+'</span></div>';
+  if(!cars.length){
+    h+='<div class="note"><span class="ic">🚶</span><div>뚜벅이 — 교통비가 더 들고 소개팅에서 불리합니다. 아래에서 첫 차를 골라 보세요.</div></div>';
   } else {
-    h+='<div class="note"><span class="ic">🚶</span><div>뚜벅이 — 교통비가 더 들고 소개팅에서 불리합니다.</div></div>';
+    if(ac){
+      h+='<div class="garage-main"><img src="'+carImgOf(ac)+'" alt=""><div class="gm-body">'+
+        '<div class="gm-k">🔑 오늘 타는 차 · 매력 +'+ac.charm+'</div>'+
+        '<div class="gm-n">'+esc(ac.name)+'</div>'+
+        '<div class="gm-d">월 유지비 '+short(ac.upkeep)+' · 매입 '+short(ac.price)+'</div>'+
+        '<div class="btn-row" style="margin-top:6px"><button class="btn sm danger" data-act="sheetSellCar" data-id="'+ac.id+'">💰 이 차 매각</button></div>'+
+        '</div></div>';
+    }
+    cars.forEach(function(c){
+      var on=ac&&c.id===ac.id;
+      h+='<div class="item'+(on?' on':'')+'"><img class="car-thumb" src="'+carImgOf(c)+'" alt="">'+
+        '<div class="body"><div class="t">'+esc(c.name)+(on?' <span class="tag gold">대표</span>':'')+'</div>'+
+        '<div class="d">월 '+short(c.upkeep)+' · 매력 +'+c.charm+' · 매각 '+short(Math.round(num(c.price)*0.62))+'</div></div>'+
+        '<div class="r"><div class="btn-row" style="flex-direction:column;align-items:flex-end;gap:4px">'+(on?'<span class="tag em">🔑 탑승중</span>':'<button class="btn xs pri" data-act="setActiveCar" data-id="'+c.id+'">🔑 탈 차</button>')+
+        '<button class="btn xs" data-act="sheetSellCar" data-id="'+c.id+'">💰 매각</button></div></div></div>';
+    });
+    if(cars.length>1){
+      h+='<div class="mini" style="margin-top:6px">주차비 '+wonShort(garageParkingFee())+'/월 (집 등급에 따라 다름) · <b>대표 차량</b>의 매력이 소개팅·지인 반응에 반영됩니다.</div>';
+    }
   }
   h+='<div class="divider"></div>';
+  h+='<div class="inv-h">🏪 차 구매 <span>사도 기존 차는 그대로</span></div>';
+  h+='<div class="mini" style="margin-bottom:8px">구매한 차는 차고에 추가되고 대표 차량이 됩니다. 원하는 차만 골라 팔 수 있습니다.</div>';
   CARS.forEach(function(c){
-    if(S.car&&S.car.id===c.id) return;
-    h+='<div class="item"><div class="body"><div class="t">'+c.icon+' '+c.name+'</div>'+
-      '<div class="d">'+(c.price?wonShort(c.price)+' · 월 '+short(c.upkeep)+' · 매력 +'+c.charm:'교통비만')+'</div></div>'+
+    if(num(c.price)<=0) return;
+    if(carOwned(c.id)) return;
+    h+='<div class="item"><img class="car-thumb" src="'+carImgOf(c)+'" alt=""><div class="body"><div class="t">'+c.icon+' '+c.name+'</div>'+
+      '<div class="d">'+wonShort(c.price)+' · 월 '+short(c.upkeep)+' · 매력 +'+c.charm+'</div></div>'+
       '<div class="r"><button class="btn sm" data-act="sheetCar" data-id="'+c.id+'">구매</button></div></div>';
   });
-  return card('내 차','12종',h,'🚗');
+  return card('내 차고','멀티 차고 · '+(S.cars||[]).length+'대 보유',h,'🚗');
 }
 function wearPage(){
   var cats=[['clothes','의류'],['shoes','신발'],['watch','시계'],['glasses','안경·선글라스']];
-  var h='';
+  var av=avatarInfo();
+  var h='<div class="wearprev"><img class="pv big" src="'+av.img+'" alt="">'+
+    '<div class="wp-body"><div class="lookname" style="font-size:15px">'+av.style.icon+' '+esc(av.style.name)+' 룩</div>'+
+    '<div class="mini">'+esc(av.style.note)+'</div>'+
+    '<div class="mini">착장 보너스 +'+fashionCharm()+' · 대표 차 매력 +'+charmBonus()+'</div>'+
+    '<div class="wp-acc">'+(av.accs.length?av.accs.map(function(a){ return '<span class="acc-chip'+(a.lux?' lux':'')+'">'+a.icon+' '+esc(a.label)+'</span>'; }).join(''):'<span class="mini">액세서리 없음</span>')+'</div></div></div>';
   cats.forEach(function(cat){
     h+='<div class="wear-h">'+cat[1]+'</div><div class="wearrow">';
     FASHION.filter(function(f){ return f.cat===cat[0]; }).forEach(function(f){
       var on=S.wear[f.cat]===f.id;
       h+='<button class="wearitem '+(on?'on':'')+'" data-act="buyFashion" data-id="'+f.id+'">'+
-        '<span class="wi">'+f.icon+'</span><span class="wn">'+f.name+'</span><span class="wp">'+short(f.price)+'</span></button>';
+        '<span class="wi">'+f.icon+'</span><span class="wn">'+f.name+'</span><span class="wp">'+short(f.price)+'</span>'+
+        (on?'<span class="wtag">착용중</span>':'')+'</button>';
     });
     h+='</div>';
   });
-  h+='<div class="note" style="margin-top:10px"><span class="ic">✨</span><div>착용한 옷·시계는 외모 점수에 반영됩니다 (현재 보너스 +'+fashionCharm()+')</div></div>';
+  h+='<div class="note" style="margin-top:10px"><span class="ic">✨</span><div>착장한 옷·신발·시계·안경은 <b>캐릭터 사진에 바로 반영</b>되고 외모 점수 보너스(+'+fashionCharm()+')가 됩니다.<br>의류는 <b>캐주얼 · 스트릿 · 포멀 · 하이엔드</b> 4가지 룩으로 나뉩니다 — 같은 옷이라도 등급이 높으면 룩이 달라집니다.</div></div>';
   return card('옷·시계','스타일',h,'🛍️');
 }
 function investPage(){
@@ -3622,16 +4203,17 @@ function datePage(){
   return card('데이트','',h,'🍷');
 }
 function lookPage(){
-  var g=lookGradeNow(), h='';
+  var g=lookGradeNow(), av=avatarInfo(), h='';
   var care='<div class="btn-row">'+
     '<button class="btn pri" data-act="rest">☕ 푹 쉬기 (1 AP)</button>'+
     '<button class="btn" data-act="exercise">🏃 운동 (1 AP)</button>'+
     '<button class="btn" data-act="hobby">🎮 취미 3만 (1 AP)</button>'+
     '<button class="btn" data-act="travel">✈️ 여행 80만 (1 AP)</button>'+
   '</div><div class="mini" style="margin-top:8px">현재 피로 '+Math.round(S.health.fat)+'/100 · 멘탈 '+Math.round(S.health.mental)+'/100 · 체력 '+Math.round(S.health.cond)+'/100</div>';
-  h+='<div class="lookrow"><img class="pv big" src="'+g.img+'"><div>'+
-    '<div class="lookname">'+g.icon+' '+g.name+'</div><div class="mini">외모 점수 '+lookScore()+'/100</div>'+
-    '<div class="mini">'+esc(g.perk)+'</div></div></div>';
+  h+='<div class="lookrow"><img class="pv big" src="'+av.img+'" alt=""><div>'+
+    '<div class="lookname">'+g.icon+' '+g.name+'</div><div class="mini">외모 점수 '+lookScore()+'/100 · 매력 '+(lookScore()+charmBonus())+(charmBonus()>0?' (차 +'+charmBonus()+')':'')+'</div>'+
+    '<div class="mini">'+esc(g.perk)+'</div>'+
+    '<div class="mini">'+av.style.icon+' '+esc(av.style.name)+' 룩'+(av.accs.length?' · '+av.accs.map(function(a){return a.icon;}).join(' '):'')+'</div></div></div>';
   h+='<div class="prog gold"><i style="width:'+lookScore()+'%"></i></div>';
   h+='<div class="divider"></div><div class="mini" style="margin-bottom:6px">월 관리 (구독)</div>';
   CARE.forEach(function(c){
@@ -3784,7 +4366,7 @@ function mpMe(){
   var t=tierOf(), g=lookGradeNow();
   return {uid:mpUid(), name:S.name, age:ageOf(S.day), nw:netWorth(), cash:Math.round(S.cash),
     tier:t.name, pct:t.pct, look:g.name, job:S.job?(S.job.name+' '+S.job.pos):(S.biz.length?'자영업':'무직'),
-    home:S.home.name, car:S.car?S.car.name:'뚜벅이', ts:Date.now(), ver:APP_VER};
+    home:S.home.name, car:(activeCar()?activeCar().name:'뚜벅이'), ts:Date.now(), ver:APP_VER};
 }
 ACT.mpCreate=function(){
   var m=mp();
@@ -4979,7 +5561,9 @@ ACT.nextGen=function(el){
   ns.cash=heirCash;
   ns.home={id:old.home.id,name:old.home.name,type:old.home.type,rent:old.home.rent,
     maint:old.home.maint,dep:old.home.dep,value:old.home.value};
-  ns.car=old.car?JSON.parse(JSON.stringify(old.car)):null;
+  ns.cars=(old.cars&&old.cars.length)?JSON.parse(JSON.stringify(old.cars)):[];
+  ns.activeCarId=old.activeCarId||(ns.cars.length?ns.cars[0].id:null);
+  normGarage(ns);
   ns.biz=JSON.parse(JSON.stringify(old.biz||[]));
   ns.famBiz=old.famBiz?JSON.parse(JSON.stringify(old.famBiz)):null;
   ns.corps=JSON.parse(JSON.stringify(old.corps||{}));
@@ -5193,6 +5777,7 @@ function bizOpMonthly(b,isFam){
     news((eco.id==='clinic'?'의료사고 합의금':'수임 사고 배상·과태료')+' '+short(loss)+'원 — 별점·신뢰도 하락','bad');
   }
   bizAuditCheck(b);
+  bizV14Tick(b);
   /* 상장 주가 변동 */
   if(b.ipo){
     var p=bizPnL(b,false);
@@ -5464,6 +6049,8 @@ function openOpSheet(b,isFam){
      '</div>';
   h+=pnlHtml(p,b);
   h+=costMixHtml(p);
+  h+='<div class="inv-h">📋 현안 결재 <span>3지 선택 · 선택에 따라 요동</span></div>'+bizIssueSection(b);
+  h+='<div class="inv-h">🤝 직접 상호작용 <span>직원 · 거래처 · 경쟁사</span></div>'+bizTalkSection(b);
   h+='<div class="inv-h">💡 진단 <span>적자·부진 원인</span></div>'+bizDiagnoseHtml(b,p);
   h+='<div class="inv-h">📈 개선 액션 <span>기대 효과 포함</span></div>'+bizActionItems(b,p);
   if(!isFam){
@@ -5576,10 +6163,12 @@ function bizPage(){
       var hires=execList(b).length;
       h+='<div class="item"><div class="body"><div class="t">'+p.eco.icon+' '+esc(b.name)+
         '<span class="tag '+(p.net>0?'em':'red')+'">'+(p.net>0?'흑자':'적자')+'</span>'+
-        (b.ipo?'<span class="tag blue">상장</span>':'')+'</div>'+
-        '<div class="d">'+(p.n>1?p.n+'호점 · ':'')+'직원 '+b.staff+'명 · 별점 '+num(b.rating,4.3).toFixed(1)+' · R&D Lv.'+p.rnd+(hires?' · 임원 '+hires+'명':'')+'</div>'+
+        (b.ipo?'<span class="tag blue">상장</span>':'')+(b.issue?'<span class="tag gold">📋 현안</span>':'')+'</div>'+
+        '<div class="d">'+(p.n>1?p.n+'호점 · ':'')+'직원 '+b.staff+'명 · 별점 '+num(b.rating,4.3).toFixed(1)+' · R&D Lv.'+p.rnd+(hires?' · 임원 '+hires+'명':'')+' · 사기 '+Math.round(num(b.morale,60))+'</div>'+
         '<div class="d"><b class="'+(p.net>=0?'pos':'neg')+'">월 순익 '+signedWon(p.net)+'</b> · 기업가치 '+short(bizValuePer(b))+'</div></div>'+
-        '<div class="r"><button class="btn xs" data-act="sheetBiz" data-id="'+b.id+'">관리</button></div></div>';
+        '<div class="r"><button class="btn xs" data-act="sheetBiz" data-id="'+b.id+'">관리</button>'+
+        (b.issue?'<button class="btn xs gold" data-act="sheetBiz" data-id="'+b.id+'" style="margin-top:4px">📋 결재</button>':'')+
+        ((!b.ipo&&p.net>0)?'<button class="btn xs" data-act="sheetIPO" data-bid="'+b.id+'" style="margin-top:4px">📈 상장</button>':'')+'</div></div>';
     });
     h+='<button class="btn pri full" data-act="runBiz" style="margin-top:8px">사업장 운영 (1 AP)</button>';
     h+='<div class="divider"></div>';
@@ -5588,7 +6177,7 @@ function bizPage(){
     var fp=bizPnL(S.famBiz,false);
     h+='<div class="item on"><div class="body"><div class="t">'+S.famBiz.icon+' '+esc(S.famBiz.name)+' <span class="tag gold">가업</span>'+
       (num(S.famBiz.branches,1)>1?'<span class="tag">'+branchN(S.famBiz)+'호점</span>':'')+'</div>'+
-      '<div class="d">평가액 '+short(famBizValue())+' · 월 순익 '+signedWon(fp?fp.net:S.famBiz.profit)+' · 자동 운영</div></div>'+
+      '<div class="d">평가액 '+short(famBizValue())+' · 월 순익 '+signedWon(fp?fp.net:S.famBiz.profit)+' · 자동 운영'+(S.famBiz.issue?' · 📋 현안':'')+'</div></div>'+
       '<div class="r"><button class="btn xs" data-act="sheetFamBiz">관리</button></div></div>';
     h+='<div class="divider"></div>';
   } else if(famBizGate().ok){
@@ -5750,6 +6339,466 @@ ACT.sellSub=function(el){
   news(sub.name+' 계열사 매각 +'+short(back)+'원','info');
   save(true); render(); closeSheet();
 };
+
+/* =========================================================================
+   v1.4 REAL — 🚗 멀티 차고 착장 / 🏢 사업 현안·상호작용 / 🏛️ 정치 직책별 플레이
+   ========================================================================= */
+
+/* ---------------- 착장 → 캐릭터 아바타 ---------------- */
+var WATCH_LUX={w1:0,w2:0,w3:1,w4:2,w5:3};
+var GLASS_LUX={g1:0,g2:0,g3:1};
+var SHOE_LUX={s1:0,s2:0,s3:1};
+function avatarInfo(){
+  var g=lookGradeNow();
+  var w=S.wear||{};
+  var st=outfitStyleOf(w.clothes||'');
+  var accs=[], lux=0;
+  var wt=fashionDef(w.watch||'');
+  if(wt){ var wl=num(WATCH_LUX[wt.id]); accs.push({icon:'⌚',label:wt.name,lux:wl>=2}); lux+=wl; }
+  var gl=fashionDef(w.glasses||'');
+  if(gl){ var glx=num(GLASS_LUX[gl.id]); accs.push({icon:(gl.id==='g1'?'👓':'🕶️'),label:gl.name,lux:glx>=1}); lux+=glx; }
+  var sh=fashionDef(w.shoes||'');
+  if(sh){ var sl=num(SHOE_LUX[sh.id]); accs.push({icon:'👟',label:sh.name,lux:sl>=1}); lux+=sl; }
+  if(st.id==='luxury') lux+=2; else if(st.id==='formal') lux+=1;
+  var aura = lux>=4?'gold':(lux>=2?'em':'');
+  return {img:styleAvatarImg(g.id,st.id), style:st, grade:g, accs:accs, aura:aura, lux:lux};
+}
+ACT.goWear=function(){ UI.tab='assets'; UI.sub.assets='wear'; render(); };
+
+/* =========================================================================
+   🏢 사업 — 현안 결재 · 직접 상호작용
+   ========================================================================= */
+function bidOf(b){ return (b===S.famBiz)?'fam':(b?b.id:''); }
+function bizV14Init(b){
+  if(!b) return null;
+  if(b.morale==null) b.morale=60;
+  b.morale=clamp(num(b.morale),0,100);
+  b.revMod=num(b.revMod,1); b.revUntil=num(b.revUntil,0);
+  b.cogsMod=num(b.cogsMod,0); b.cogsUntil=num(b.cogsUntil,0);
+  if(b.issue===undefined) b.issue=null;
+  if(!b.cool||typeof b.cool!=='object') b.cool={};
+  if(b.wageMod===undefined) b.wageMod=0;
+  return b;
+}
+function bizIssuePool(b){
+  var p=bizPnL(b,false), eco=p?p.eco:null;
+  return BIZ_ISSUES.filter(function(it){
+    if(it.tag==='staff') return !!(p&&num(eco.staffWage)>0&&num(p.staff)>0);
+    if(it.tag==='supply') return !!(p&&bizCogs(eco)>=0.25);
+    return true;
+  });
+}
+function rollBizIssue(b){
+  bizV14Init(b);
+  if(b.issue) return b.issue;
+  var pool=bizIssuePool(b); if(!pool.length) return null;
+  var it=pick(pool);
+  b.issue={id:it.id, day:S.day};
+  news(plainName(b)+' 현안 — '+it.title+' · 결재가 필요합니다','warn');
+  return b.issue;
+}
+function bizOptCost(b,opt){
+  if(num(opt&&opt.cost)>0) return Math.round(num(opt.cost));
+  if(num(opt&&opt.wagecost)>0){ var eco=bizEcon(b); return Math.round(num(eco.staffWage)*num(opt.wagecost)); }
+  return 0;
+}
+function applyBizEff(b, eff){
+  eff=eff||{};
+  var lines=[];
+  if(num(eff.cash)){ var c=Math.round(num(eff.cash)); S.cash+=c;
+    lines.push('현금 '+(c>0?'+':'-')+short(Math.abs(c))+'원'); }
+  if(num(eff.rev)){ var dy=num(eff.days,30);
+    b.revMod=num(b.revMod,1)*(1+num(eff.rev));
+    b.revUntil=Math.max(num(b.revUntil,0),S.day+dy);
+    lines.push('매출 '+(eff.rev>0?'+':'-')+Math.round(Math.abs(num(eff.rev))*100)+'% ('+dy+'일)'); }
+  if(num(eff.cogs)){ var d2=num(eff.days,60);
+    b.cogsMod=clamp(num(b.cogsMod,0)+num(eff.cogs),-0.30,0.30);
+    b.cogsUntil=Math.max(num(b.cogsUntil,0),S.day+d2);
+    lines.push('원가율 '+(eff.cogs>0?'+':'-')+Math.round(Math.abs(num(eff.cogs))*100)+'%p ('+d2+'일)'); }
+  if(num(eff.rating)){ b.rating=clamp(num(b.rating,4.3)+num(eff.rating),2,5);
+    lines.push('별점 '+(eff.rating>0?'+':'')+num(eff.rating).toFixed(2)); }
+  if(num(eff.hp)){ b.hp=clamp(num(b.hp,100)+num(eff.hp),40,100);
+    lines.push('매장 상태 '+(eff.hp>0?'+':'')+Math.round(num(eff.hp))); }
+  if(num(eff.morale)){ b.morale=clamp(num(b.morale,60)+num(eff.morale),0,100);
+    lines.push('직원 사기 '+(eff.morale>0?'+':'')+Math.round(num(eff.morale))); }
+  if(num(eff.staff)){ b.staff=Math.max(0,num(b.staff)+num(eff.staff));
+    lines.push('직원 '+Math.round(num(eff.staff))+'명'); }
+  if(num(eff.wage)){ b.wageMod=clamp(num(b.wageMod,0)+num(eff.wage),-0.30,0.60);
+    lines.push('인건비 '+(eff.wage>0?'+':'-')+Math.round(Math.abs(num(eff.wage))*100)+'%'); }
+  if(num(eff.rep)) addRep(num(eff.rep));
+  if(num(eff.network)) addNetwork(num(eff.network));
+  return lines;
+}
+function effLinesHtml(lines){
+  if(!lines||!lines.length) return '';
+  var h='<div class="inv-h">적용된 변화</div><div class="payslip">';
+  lines.forEach(function(l){ h+='<div class="ps-row"><span>'+esc(l)+'</span></div>'; });
+  return h+'</div>';
+}
+function bizIssueResultSheet(title, ok, txt, lines){
+  openSheet('<h3>📋 현안 결재 완료</h3><p class="lead">'+esc(title)+'</p>'+
+    '<div class="note '+(ok?'good':'bad')+'"><span class="ic">'+(ok?'✓':'✕')+'</span><div>'+esc(txt)+'</div></div>'+
+    effLinesHtml(lines)+
+    '<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>');
+}
+ACT.resolveBizIssue=function(el){
+  var b=findOp(el.getAttribute('data-bid'));
+  if(!b) return toast('사업장을 찾을 수 없습니다','bad');
+  var d=bizIssueDef(el.getAttribute('data-iid'));
+  if(!d) return toast('현안 정보가 없습니다','bad');
+  var oi=Number(el.getAttribute('data-oi'));
+  var opt=d.opts[oi]; if(!opt) return;
+  var cost=bizOptCost(b,opt);
+  if(cost>num(S.cash)) return toast('현금 부족 — '+wonShort(cost)+' 필요','bad');
+  if(cost) S.cash-=cost;
+  var ok=(opt.p==null)?true:chance(num(opt.p));
+  var lines=applyBizEff(b, ok?opt.eff:opt.failEff);
+  if(cost) lines.unshift('비용 -'+short(cost)+'원');
+  if(opt.strike&&chance(num(opt.strike))){
+    b.revMod=num(b.revMod,1)*0.85; b.revUntil=Math.max(num(b.revUntil,0),S.day+20);
+    lines.push('파업 — 매출 -15% (20일)');
+  }
+  b.issue=null;
+  var txt=ok?(opt.txt||'결재를 마쳤습니다'):(opt.failTxt||'계획대로 되지 않았습니다');
+  news(plainName(b)+' 현안 처리·'+d.title+' — '+txt, ok?'good':'bad');
+  save(true); render();
+  bizIssueResultSheet(plainName(b)+' · '+d.title, ok, txt, lines);
+};
+ACT.raiseBizIssue=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  bizV14Init(b);
+  if(b.issue) return toast('이미 결재할 현안이 있습니다','info');
+  if(!rollBizIssue(b)) return toast('지금은 올라온 현안이 없습니다','info');
+  save(true); render(); reopenOp(b);
+};
+ACT.openBizTalk=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var d=bizTalkDef(el.getAttribute('data-kind')); if(!d) return;
+  var p=bizPnL(b,false); if(!p) return;
+  bizV14Init(b);
+  var used=num(b.cool[d.id],-1)===S.day;
+  var h='<h3>'+d.name+'</h3><p class="lead">'+d.desc+'</p>';
+  h+=infoRow('직원 사기',Math.round(num(b.morale,60))+'/100',num(b.morale,60)>=55?'pos':'neg');
+  h+=infoRow('별점',p.rating.toFixed(1));
+  h+=infoRow('월 순익',signedWon(p.net),p.net>=0?'pos':'neg');
+  if(used) h+='<div class="note warn" style="margin-top:8px"><span class="ic">⏳</span><div>오늘은 이미 실행했습니다 — 내일 다시 가능합니다.</div></div>';
+  d.opts.forEach(function(o,i){
+    var cost=bizOptCost(b,o);
+    h+='<div class="issue-card" style="margin-top:8px"><div class="issue-h">'+esc(o.label)+'</div>'+
+      '<div class="issue-b">'+esc(o.note||'')+(cost?' · 비용 '+short(cost)+'원':'')+'</div>'+
+      '<button class="btn sm pri full" data-act="doBizTalk" data-bid="'+bidOf(b)+'" data-kind="'+d.id+'" data-oi="'+i+'" style="margin-top:7px"'+
+      (used||cost>num(S.cash)?' aria-disabled="true"':'')+'>'+(cost>num(S.cash)?'자금 부족':'실행')+'</button></div>';
+  });
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+};
+ACT.doBizTalk=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var d=bizTalkDef(el.getAttribute('data-kind')); if(!d) return;
+  var oi=Number(el.getAttribute('data-oi'));
+  var opt=d.opts[oi]; if(!opt) return;
+  bizV14Init(b);
+  if(num(b.cool[d.id],-1)===S.day) return toast('오늘은 이미 실행했습니다','info');
+  var cost=bizOptCost(b,opt);
+  if(cost>num(S.cash)) return toast('현금 부족 — '+wonShort(cost)+' 필요','bad');
+  if(cost) S.cash-=cost;
+  var ok=(opt.p==null)?true:chance(num(opt.p));
+  var lines=applyBizEff(b, ok?opt.eff:opt.failEff);
+  if(cost) lines.unshift('비용 -'+short(cost)+'원');
+  b.cool[d.id]=S.day;
+  var txt=ok?(opt.txt||o2txt(d.name)):(opt.failTxt||'뜻대로 되지 않았습니다');
+  news(plainName(b)+' '+d.name+' — '+txt, ok?'good':'bad');
+  save(true); render();
+  openSheet('<h3>'+d.name+'</h3><p class="lead">'+esc(plainName(b))+'</p>'+
+    '<div class="note '+(ok?'good':'bad')+'"><span class="ic">'+(ok?'✓':'✕')+'</span><div>'+esc(txt)+'</div></div>'+
+    effLinesHtml(lines)+
+    '<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>');
+};
+function o2txt(name){ return name+' 완료'; }
+
+/* 현안 섹션 (사업장 관리 시트) */
+function bizIssueSection(b){
+  bizV14Init(b);
+  var d=b.issue?bizIssueDef(b.issue.id):null, h='';
+  if(!d){
+    h+='<div class="note"><span class="ic">📋</span><div>대기 중인 현안이 없습니다. 매달 현안이 올라오고, 지금 바로 띄울 수도 있습니다.</div></div>';
+    h+='<button class="btn sm full" data-act="raiseBizIssue" data-bid="'+bidOf(b)+'" style="margin-top:6px">📋 현안 결재 띄우기</button>';
+    return h;
+  }
+  h+='<div class="issue-card"><div class="issue-h">'+d.icon+' '+esc(d.title)+' <span class="stamp">결재</span></div>'+
+    '<div class="issue-b">'+esc(d.body)+'</div></div>';
+  d.opts.forEach(function(o,i){
+    var cost=bizOptCost(b,o);
+    h+='<button class="issue-opt" data-act="resolveBizIssue" data-bid="'+bidOf(b)+'" data-iid="'+d.id+'" data-oi="'+i+'">'+
+      '<span class="oi">'+(i+1)+'</span><div style="min-width:0"><div class="ol">'+esc(o.label)+'</div>'+
+      '<div class="on2">'+esc(o.note||'')+(cost?' · 비용 '+short(cost)+'원':'')+'</div></div></button>';
+  });
+  return h;
+}
+/* 상호작용 섹션 */
+function bizTalkSection(b){
+  bizV14Init(b);
+  var p=bizPnL(b,false); if(!p) return '';
+  var h='';
+  h+='<div class="mono-row"><span>직원 사기</span><b class="'+(num(b.morale,60)<40?'neg':'pos')+'">'+Math.round(num(b.morale,60))+'/100</b></div>';
+  h+='<div class="prog"><i style="width:'+clamp(num(b.morale,60),0,100)+'%"></i></div>';
+  if(p.revMod!==1||num(p.cogsAdd)!==0){
+    h+='<div class="mini" style="margin:4px 0 6px">진행 중 효과 — '+
+      (p.revMod!==1?'매출 ×'+p.revMod.toFixed(2)+' ':'')+
+      (num(p.cogsAdd)!==0?'원가율 '+(p.cogsAdd>0?'+':'')+Math.round(num(p.cogsAdd)*100)+'%p':'')+'</div>';
+  }
+  BIZ_TALKS.forEach(function(t){
+    var used=num(b.cool[t.id],-1)===S.day;
+    h+='<button class="item" style="width:100%" data-act="openBizTalk" data-bid="'+bidOf(b)+'" data-kind="'+t.id+'">'+
+      '<div class="body"><div class="t">'+t.name+'</div><div class="d">'+t.desc+'</div></div>'+
+      '<div class="r"><span class="tag '+(used?'':'em')+'">'+(used?'오늘 완료':'가능')+'</span></div></button>';
+  });
+  return h;
+}
+/* 월간 사업 후처리 (사기·현안·이탈) */
+function bizV14Tick(b){
+  bizV14Init(b);
+  var target=52+(num(b.rating,4.3)-4.0)*14;
+  b.morale=clamp(num(b.morale,60)+(target-num(b.morale,60))*0.18+rint(-3,3),0,100);
+  if(!b.issue&&chance(0.55)) rollBizIssue(b);
+  if(num(b.staff)>0&&num(b.morale,60)<25&&chance(0.25)){
+    b.staff=Math.max(0,num(b.staff)-1);
+    news(plainName(b)+' 직원 자발적 퇴사 — 사기 저하 ('+Math.round(num(b.morale,60))+'/100)','bad');
+  }
+  if(num(b.revUntil,0)<=S.day) b.revMod=1;
+  if(num(b.cogsUntil,0)<=S.day) b.cogsMod=0;
+}
+
+/* =========================================================================
+   🏛️ 정치 — 직책별 상호작용 · 현안 결재
+   ========================================================================= */
+function polPartyName(){ return (S.pol&&S.pol.party)?S.pol.party:'개혁당'; }
+function polRankName(n){ return n>=4?'대통령':n>=3?'국회의원':n>=2?'구청장':'시의원'; }
+function polHot(word){
+  if(!S.pol) return;
+  S.pol.hot={word:word,day:S.day};
+  news('🔎 실시간 검색어 1위 — '+word,'good');
+  addRep(2);
+}
+function corpShock(rate){
+  var r=num(rate);
+  for(var k in (S.corps||{})){ var c=S.corps[k]; if(c&&num(c.amt)) c.amt=Math.max(0,Math.round(num(c.amt)*(1+r))); }
+  if(S.px){ for(var s in S.px){ if(num(S.px[s])>0) S.px[s]=Math.max(100,Math.round(num(S.px[s])*(1+r*0.6))); } }
+}
+function applyPolEff(eff){
+  eff=eff||{}; var lines=[];
+  if(!S.pol) return lines;
+  if(num(eff.approval)){ S.pol.approval=clamp(num(S.pol.approval,50)+num(eff.approval),0,100);
+    lines.push('지지율 '+(eff.approval>0?'+':'')+Math.round(num(eff.approval))+'%p → '+Math.round(num(S.pol.approval))+'%'); }
+  if(num(eff.rep)){ addRep(num(eff.rep)); lines.push('인지도 '+(eff.rep>0?'+':'')+Math.round(num(eff.rep))); }
+  if(num(eff.network)){ addNetwork(num(eff.network)); lines.push('인맥 '+(eff.network>0?'+':'')+Math.round(num(eff.network))); }
+  if(num(eff.cash)){ var c=Math.round(num(eff.cash)); S.cash+=c;
+    lines.push('현금 '+(c>0?'+':'-')+short(Math.abs(c))+'원'); }
+  if(eff.donation==='chaebol'){ var amt=rint(5,30)*10000000; S.cash+=amt; lines.push('재계 후원금 +'+short(amt)+'원'); }
+  if(num(eff.corp)){ corpShock(num(eff.corp));
+    lines.push('기업 지분·주가 '+(eff.corp>0?'+':'-')+Math.round(Math.abs(num(eff.corp))*100)+'%'); }
+  if(num(eff.scandal)){ S.pol.scandal=clamp(num(S.pol.scandal,0)+num(eff.scandal),0,5);
+    lines.push('스캔들 레벨 '+num(S.pol.scandal)); }
+  if(eff.hot){ polHot(pick(POL_HOT_WORDS)); lines.push('실시간 검색어 1위'); }
+  if(num(eff.bill)){ S.pol.bills=num(S.pol.bills)+1; lines.push('법안 통과 누적 '+num(S.pol.bills)+'건'); }
+  if(num(eff.economy)){ S.macro=clamp(num(S.macro,0)+num(eff.economy),-1,1.5);
+    lines.push('경기 지수 '+(eff.economy>0?'부양':'위축')); }
+  return lines;
+}
+function polActReady(a){
+  if(!S.pol||!S.pol.office) return {ok:false, why:'현직이 아닙니다'};
+  var rank=polRankOf(S.pol.office);
+  if(rank<num(a.min)) return {ok:false, why:polRankName(num(a.min))+' 이상'};
+  var key=(S.pol.acts||{})[a.id];
+  if(a.once==='month'&&num(key)===ymIndex(S.day)) return {ok:false, why:'이번 달 완료'};
+  if(a.once==='day'&&num(key)===S.day) return {ok:false, why:'오늘 완료'};
+  return {ok:true, why:''};
+}
+ACT.sheetPolAct=function(el){
+  var a=polActionDef(el.getAttribute('data-kind'));
+  if(!a||!S.pol||!S.pol.office) return toast('현직 정치인이 아닙니다','bad');
+  var r=polActReady(a);
+  if(!r.ok) return toast(r.why,'info');
+  var h='<h3>'+a.name+'</h3><p class="lead">'+a.desc+'</p>';
+  h+=infoRow('지지율',Math.round(num(S.pol.approval,50))+'% '+approvalTitle(num(S.pol.approval,50)).icon);
+  h+=infoRow('인지도 · 인맥',Math.round(num(S.spec.rep))+' · '+Math.round(num(S.spec.network)));
+  h+=infoRow('스캔들',num(S.pol.scandal)>0?('레벨 '+num(S.pol.scandal)):'없음',num(S.pol.scandal)>0?'neg':'');
+  a.opts.forEach(function(o,i){
+    h+='<button class="issue-opt" data-act="doPolAct" data-kind="'+a.id+'" data-oi="'+i+'">'+
+      '<span class="oi">'+(i+1)+'</span><div style="min-width:0"><div class="ol">'+esc(o.label)+'</div>'+
+      '<div class="on2">'+esc(o.note||'')+'</div></div></button>';
+  });
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+};
+ACT.doPolAct=function(el){
+  var a=polActionDef(el.getAttribute('data-kind'));
+  if(!a||!S.pol||!S.pol.office) return toast('현직 정치인이 아닙니다','bad');
+  var oi=Number(el.getAttribute('data-oi'));
+  var opt=a.opts[oi]; if(!opt) return;
+  var r=polActReady(a);
+  if(!r.ok) return toast(r.why,'info');
+  var cost=num(opt.cost);
+  if(cost>num(S.cash)) return toast('현금 부족 — '+wonShort(cost)+' 필요','bad');
+  if(cost) S.cash-=cost;
+  var ok=(opt.p==null)?true:chance(num(opt.p));
+  var lines=applyPolEff(ok?opt.eff:opt.failEff);
+  if(cost) lines.unshift('비용 -'+short(cost)+'원');
+  S.pol.acts=S.pol.acts||{};
+  S.pol.acts[a.id]=(a.once==='day')?S.day:ymIndex(S.day);
+  var txt=ok?(opt.txt||'결재를 마쳤습니다'):(opt.failTxt||'뜻대로 되지 않았습니다');
+  news(polStep(S.pol.office).name+' '+a.name+' — '+txt, ok?'good':'bad');
+  save(true); render();
+  openSheet('<h3>'+a.name+'</h3><p class="lead">'+esc(polStep(S.pol.office).name)+' · '+esc(txt)+'</p>'+
+    effLinesHtml(lines)+
+    '<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>');
+};
+
+/* ---- 대통령 국정운영 ---- */
+function presAgendaToday(){
+  if(!S.pol||S.pol.office!=='pres') return null;
+  var a=S.pol.agenda||{day:-1,items:[],done:[]};
+  if(num(a.day)!==S.day||!a.items||!a.items.length){
+    var pool=PRES_AGENDA.slice(), items=[];
+    while(items.length<3&&pool.length){
+      var it=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+      items.push(it.id);
+    }
+    a={day:S.day, items:items, done:[]};
+    S.pol.agenda=a;
+  }
+  return a;
+}
+function presAgendaCard(){
+  var a=presAgendaToday();
+  if(!a) return '';
+  var h='<div class="inv-h">🇰🇷 오늘의 국정 결재 <span>'+a.done.length+'/3 완료 · 매일 새로</span></div>';
+  h+='<div class="mini" style="margin-bottom:7px">하루 3건을 결재합니다. 3건을 모두 마치면 국정 운영 평가가 올라갑니다.</div>';
+  a.items.forEach(function(id,idx){
+    var d=presAgendaDef(id); if(!d) return;
+    var done=a.done.indexOf(id)>=0;
+    h+='<div class="agenda-item"><div class="ag-h">'+d.icon+' '+esc(d.title)+
+      '<span style="margin-left:auto">'+(done?'<span class="stamp done">직인</span>':'<span class="stamp">대기</span>')+'</span></div>'+
+      '<div class="ag-b">'+esc(d.body)+'</div>';
+    d.opts.forEach(function(o,i){
+      h+='<button class="issue-opt'+(done?' chosen':'')+'" data-act="presDecide" data-iid="'+id+'" data-oi="'+i+'"'+(done?' aria-disabled="true"':'')+'>'+
+        '<span class="oi">'+(i+1)+'</span><div style="min-width:0"><div class="ol">'+esc(o.label)+'</div>'+
+        '<div class="on2">'+esc(o.note||'')+'</div></div></button>';
+    });
+    h+='</div>';
+  });
+  return h;
+}
+ACT.presDecide=function(el){
+  if(!S.pol||S.pol.office!=='pres') return toast('대통령 전용입니다','bad');
+  var a=presAgendaToday(); if(!a) return;
+  var iid=el.getAttribute('data-iid'), oi=Number(el.getAttribute('data-oi'));
+  var d=presAgendaDef(iid); if(!d) return;
+  var opt=d.opts[oi]; if(!opt) return;
+  if(a.done.indexOf(iid)>=0) return toast('이미 결재했습니다','info');
+  var ok=(opt.p==null)?true:chance(num(opt.p));
+  var lines=applyPolEff(ok?opt.eff:opt.failEff);
+  a.done.push(iid);
+  var txt=ok?(opt.txt||d.title+' 결재'):(opt.failTxt||d.title+' 처리 지연');
+  news('🇰🇷 대통령 결재 — '+txt+' (직인 날인)', ok?'good':'bad');
+  if(a.done.length>=a.items.length){
+    S.pol.approval=clamp(num(S.pol.approval,50)+2,0,100);
+    news('국정 3건 결재 완료 — 국정 운영 평가 상승 (지지율 +2)','good');
+    lines.push('3건 완료 보너스 — 지지율 +2');
+  }
+  save(true); render();
+  openSheet('<h3>🇰🇷 '+esc(d.title)+'</h3><p class="lead">결재 결과 — 대통령 직인 날인</p>'+
+    '<div class="note '+(ok?'good':'bad')+'"><span class="ic">'+(ok?'✓':'✕')+'</span><div>'+esc(txt)+'</div></div>'+
+    effLinesHtml(lines)+
+    '<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>');
+};
+
+/* ---- 정치 페이지 ---- */
+function polOfficeCard(){
+  var st=polStep(S.pol.office), app=clamp(num(S.pol.approval,50),0,100);
+  var at=approvalTitle(app), cls=app>=45?'':(app>=30?'warn':'bad');
+  var h='<div class="pol-office"><div class="po-top"><div class="po-name">'+st.icon+' '+esc(st.name)+'</div>'+
+    '<div class="po-party">'+esc(polPartyName())+'</div></div>'+
+    '<div class="po-sub">취임 '+dateFull(num(S.pol.since))+' · 월 보수 '+wonShort(st.salary)+' · 법안 '+num(S.pol.bills)+'건</div>'+
+    '<div class="appr '+cls+'"><span class="k">'+at.icon+' 지지율</span><span class="bar"><i style="width:'+app+'%"></i></span><span class="v">'+Math.round(app)+'%</span></div>';
+  if(num(S.pol.scandal)>0) h+='<div class="pol-hot" style="background:rgba(255,107,97,.16);color:#ff9d95">🔥 스캔들 레벨 '+num(S.pol.scandal)+' — 여론전으로 방어</div>';
+  if(S.pol.hot&&num(S.pol.hot.day)>=S.day-3) h+='<div class="pol-hot">🔎 실검 1위 · '+esc(S.pol.hot.word)+'</div>';
+  h+='</div>';
+  return h;
+}
+function polActsCard(){
+  var rank=polRankOf(S.pol.office), h='';
+  h+='<div class="inv-h">🏛️ 정치 행동 <span>'+polRankName(rank)+' 권한</span></div>';
+  h+='<div class="pol-acts">';
+  POL_ACTIONS.forEach(function(a){
+    if(rank<num(a.min)){
+      h+='<button class="pol-act" aria-disabled="true"><span class="pa-n">'+a.name+'</span><span class="pa-d">'+polRankName(num(a.min))+' 이상</span></button>';
+      return;
+    }
+    var r=polActReady(a);
+    h+='<button class="pol-act" data-act="sheetPolAct" data-kind="'+a.id+'"'+(r.ok?'':' aria-disabled="true"')+'>'+
+      '<span class="pa-n">'+a.name+'</span><span class="pa-d">'+(r.ok?esc(a.desc):esc(r.why))+'</span></button>';
+  });
+  h+='</div>';
+  return h;
+}
+function polRunCard(){
+  var h='';
+  h+='<div class="inv-h">🗳️ 출마 <span>인맥 · 인지도 · 선거비용</span></div>';
+  var nw=num(S.spec.network), rep=num(S.spec.rep);
+  POL_STEPS.forEach(function(p){
+    var ok=ageOf(S.day)>=p.age&&nw>=p.need.network&&rep>=p.need.rep&&num(S.cash)>=p.cost;
+    var cur=(S.pol&&S.pol.office===p.id);
+    h+='<div class="item"><div class="body"><div class="t">'+p.icon+' '+p.name+(cur?' <span class="tag em">현직</span>':'')+'</div>'+
+      '<div class="d">만 '+p.age+'세+ · 인맥 '+p.need.network+' · 인지도 '+p.need.rep+' · 비용 '+short(p.cost)+'</div></div>'+
+      '<div class="r">'+(cur?'<span class="tag">재임중</span>':'<button class="btn sm '+(ok?'pri':'')+'" data-act="runOffice" data-id="'+p.id+'">출마</button>')+'</div></div>';
+  });
+  h+='<div class="hr-s"></div>';
+  h+=row('내 인맥',Math.round(nw)+' / 100 <small>'+esc(netTitle(nw).name)+'</small>');
+  h+=row('내 인지도',Math.round(rep)+' / 100 <small>'+esc(repTitle(rep).name)+'</small>');
+  h+='<button class="btn full" data-act="go" data-tab="work" data-sub="net" style="margin-top:8px">🤝 인맥 · 인지도 쌓기</button>';
+  return h;
+}
+function polPage(){
+  if(S.pol&&S.pol.office){
+    var st=polStep(S.pol.office);
+    var h='';
+    h+=polOfficeCard();
+    h+='<div class="divider"></div>';
+    h+=polActsCard();
+    if(S.pol.office==='pres'){
+      h+='<div class="divider"></div>';
+      h+=presAgendaCard();
+    }
+    h+='<div class="divider"></div>';
+    h+='<div class="btn-row"><button class="btn xs danger" data-act="polResign">직책 사임</button>'+
+       '<button class="btn xs" data-act="go" data-tab="work" data-sub="net">인맥 관리</button></div>';
+    h+='<div class="divider"></div>'+polRunCard();
+    return card('현직 집무실 — '+st.name, approvalTitle(num(S.pol.approval,50)).name, h, '⚖️');
+  }
+  var h2='';
+  h2+='<div class="note" style="margin-bottom:8px"><span class="ic">🏛️</span><div>당선되면 직책마다 다른 정치 플레이가 열립니다 — <b>국정감사·대정부 질의</b>, <b>지역구 예산</b>, <b>계파 협상</b>, <b>재벌 회동</b>, <b>청문회 방어</b>. 대통령은 매일 국정 3건을 결재합니다.</div></div>';
+  h2+=polRunCard();
+  return card('정치',S.pol?('현직 '+polStep(S.pol.office).name):'출마',h2,'🏛️');
+}
+
+/* ---- 월간 정치 ---- */
+function monthlyPolitics(){
+  if(!S.pol||!S.pol.office) return;
+  var p=S.pol, rank=polRankOf(p.office);
+  var drift=(num(S.spec.rep)-50)*0.05+(num(S.spec.network)-50)*0.03+gauss()*1.4;
+  p.approval=clamp(num(p.approval,50)+drift-0.5,0,100);
+  if(num(p.scandal)>0){
+    p.approval=clamp(num(p.approval)-num(p.scandal)*1.2,0,100);
+    if(chance(0.25)) p.scandal=clamp(num(p.scandal)-1,0,5);
+  } else if(chance(0.10+rank*0.02)){
+    p.scandal=1;
+    news('🗞 스캔들 보도 — '+pick(['측근 인사 논란','공약 후퇴 비판','자녀 특혜 의혹','후원금 출처 의혹'])+' (청문회·여론전으로 방어)','bad');
+  }
+  if(p.approval<12) news('📉 지지율 '+Math.round(p.approval)+'% — 사퇴 압박이 거세집니다','bad');
+  else if(p.approval>=80&&chance(0.3)) news('👑 지지율 '+Math.round(p.approval)+'% — 차기 대권 주자 1위','good');
+  if(p.hot&&num(p.hot.day)<S.day-10) p.hot=null;
+}
 
 /* =========================================================================
    BOOT
