@@ -2936,7 +2936,8 @@ function settleMonth(){
 
   var rec={m:ymIndex(S.day), label:calOf(S.day).y+'.'+String(calOf(S.day).m).padStart(2,'0'),
     inc:f.inTot, out:f.outTot, net:f.net-f.net*0, tax:td.total,
-    incItems:f.inc.slice(0,10), outItems:f.out.slice(0,12)};
+    incItems:f.inc.slice().sort(function(a,b){return num(b.v)-num(a.v);}),
+    outItems:f.out.slice().sort(function(a,b){return num(b.v)-num(a.v);})};
   rec.net=f.net-td.total;
   S.ledger.unshift(rec);
   if(S.ledger.length>12) S.ledger.length=12;
