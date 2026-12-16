@@ -724,8 +724,17 @@ function toast(msg,tone){
   el.textContent=msg; el.className='on '+(tone||'');
   clearTimeout(toast._t); toast._t=setTimeout(function(){ el.className=''; },2200);
 }
+var _sheetQueue=[];
+function queueSheet(fn){
+  if(typeof fn!=='function') return;
+  if(hasSheet()){ _sheetQueue.push(fn); }
+  else { fn(); }
+}
 function openSheet(html){ var w=$('sheetWrap'); if(!w) return; $('sheet').innerHTML='<div class="grab"></div><button class="sheet-x" data-act="closeSheet" aria-label="닫기">✕</button>'+html; w.classList.add('on'); }
-function closeSheet(){ var w=$('sheetWrap'); if(w) w.classList.remove('on'); }
+function closeSheet(){
+  var w=$('sheetWrap'); if(w) w.classList.remove('on');
+  if(_sheetQueue.length){ var next=_sheetQueue.shift(); setTimeout(function(){ if(!hasSheet()) next(); },40); }
+}
 function hasSheet(){ var w=$('sheetWrap'); return !!(w&&w.classList.contains('on')); }
 
 /* =========================================================================
@@ -2752,8 +2761,8 @@ function advanceDay(n){
     if(S.flags.hideDayModal) toast(dateLabel(S.day)+' · 하루가 지났습니다','info');
     else showDaySummary(snap, n);
   }
-  if(typeof v15QueueEmergency==='function') v15QueueEmergency();
-  if(typeof v17QueueNegotiation==='function') v17QueueNegotiation();
+  if(typeof v15QueueEmergency==='function') queueSheet(v15QueueEmergency);
+  if(typeof v17QueueNegotiation==='function') queueSheet(v17QueueNegotiation);
 }
 function endOfDay(){
   var h=S.health;
