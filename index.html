@@ -9275,7 +9275,7 @@ ACT.sheetDate=function(el){
   var tone=r.gain>=5?'good':(r.gain<=0?'warn':'info');
   news(d.name+' 님과 '+c.name+' — 호감 '+(r.gain>=0?'+':'')+r.gain+' ('+r.kindLabel+')', tone);
   var pers=persDef(v16PersOf(d));
-  var h='<h3>'+c.icon+' '+esc(c.name)+' 데이트</h3>';
+  var h='<h3>'+c.icon+' '+esc(c.name)+' 결과</h3>';
   h+='<div class="profile-row">'+v16PhotoHtml(d,'')+'<div><b>'+esc(d.name)+'</b> <span class="mini">'+pers.icon+' '+esc(pers.name)+'</span>'+
      '<div class="mini">호감도 '+Math.round(d.love)+'/100 · 성향 궁합 ×'+r.fit+'</div></div></div>';
   if(r.outfitLine) h+='<div class="note good" style="margin-top:8px"><span class="ic">👗</span><div>“'+esc(r.outfitLine)+'”'+(r.outfitBonus?' <b>(호감 +'+r.outfitBonus+')</b>':'')+'</div></div>';
