@@ -9811,10 +9811,14 @@ function v17InvestMul(){ var fx=v17Fx(); return 1+clamp(fx.finInvest,0,0.9); }
 function v17FinTaxMul(){ return clamp(v17Fx().finTaxMul,0.55,1); }
 
 /* ---------------- 본사 규모·비용 ---------------- */
+function hqDeptStaffPerLv(){
+  var t=v17s().office; if(t<=0) return 0;
+  return [1,2,3,4][clamp(t-1,0,3)];
+}
 function hqStaffCount(){
   var o=v17s(); if(!o.office) return 0;
   var d=0; HQ_DEPT_KEYS.forEach(function(k){ d+=v17DeptLv(k); });
-  return num(hqOfficeDef(o.office-1).staff)+d*3;
+  return num(hqOfficeDef(o.office-1).staff)+d*hqDeptStaffPerLv();
 }
 function hqPayroll(){
   var o=v17s(); if(!o.office) return 0;
@@ -9983,11 +9987,11 @@ function v17Negotiate(choice){
   var req=v17RequestPct(), staff=hqStaffCount(), payroll=hqPayroll();
   var res={choice:choice, req:req, staff:staff, lines:[]};
   if(choice==='accept'){
-    o.wageMod=num(o.wageMod)+req;
+    o.wageMod=clamp(num(o.wageMod)+req,0,0.8);
     o.morale=clamp(v17Morale()+12,0,100);
     res.lines.push('전면 수용 — 인건비 '+Math.round(req*100)+'% 인상, 사기 +12');
   } else if(choice==='package'){
-    o.wageMod=num(o.wageMod)+req/2;
+    o.wageMod=clamp(num(o.wageMod)+req/2,0,0.8);
     var bonus=Math.round(payroll*0.5/10000)*10000;
     S.cash=Math.max(0,num(S.cash)-bonus);
     o.morale=clamp(v17Morale()+6,0,100);
