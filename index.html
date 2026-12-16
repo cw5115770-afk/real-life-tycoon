@@ -4338,6 +4338,8 @@ function savePage(){
   h+='<div class="divider"></div>';
   h+='<button class="btn full" data-act="sheetNew" style="margin-top:6px">새 인생 시작 (가챠)</button>';
   h+='<button class="btn danger full" data-act="sheetReset" style="margin-top:6px">전체 초기화</button>';
+  h+='<div class="divider"></div>';
+  h+='<div class="note good"><span class="ic">🆕</span><div><b>v1.4 REAL</b> — 🚗 멀티 차고(여러 대 보유·골라 타기·개별 매각) · 👔 착장이 캐릭터 사진에 그대로 반영 · 📋 사업장 현안 결재와 직원·거래처·경쟁사 상호작용 · 🏛️ 직책별 정치 플레이(국정감사·예산·계파·재벌 회동·청문회, 대통령 국정 결재)를 추가했습니다.</div></div>';
   h+='<div class="mini" style="margin-top:10px">버전 '+APP_VER+' · 세이브 v'+SAVE_VERSION+' · localStorage(rlt_)</div>';
   return card('저장','슬롯 3개 + 자동',h,'💾');
 }
@@ -6560,7 +6562,11 @@ function bizV14Tick(b){
   bizV14Init(b);
   var target=52+(num(b.rating,4.3)-4.0)*14;
   b.morale=clamp(num(b.morale,60)+(target-num(b.morale,60))*0.18+rint(-3,3),0,100);
-  if(!b.issue&&chance(0.55)) rollBizIssue(b);
+  if(b.issue&&S.day-num(b.issue.day,S.day)>20){
+    b.issue=null; b.rating=clamp(num(b.rating,4.3)-0.1,2,5);
+    news(plainName(b)+' 현안을 방치 — 별점 -0.1','warn');
+  }
+  if(!b.issue&&chance(0.4)) rollBizIssue(b);
   if(num(b.staff)>0&&num(b.morale,60)<25&&chance(0.25)){
     b.staff=Math.max(0,num(b.staff)-1);
     news(plainName(b)+' 직원 자발적 퇴사 — 사기 저하 ('+Math.round(num(b.morale,60))+'/100)','bad');
