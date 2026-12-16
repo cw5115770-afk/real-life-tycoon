@@ -2255,6 +2255,16 @@ var V17_AUC_BIDS=[1.00,1.10,1.25,1.45];
 
 function v17AucNextDay(last){ return num(last,-99)+V17_AUC_PERIOD; }
 
+/* 초고가 자산 구매 후 지인 반응 */
+var V17_REACT=[
+  '지인 단톡방에 사진이 돌았습니다 — "이거 진짜야?"',
+  '동창 모임에서 한참 화제가 되었습니다',
+  'SNS에 올라간 사진에 댓글이 쏟아졌습니다',
+  '업계 사람들이 먼저 알아보고 연락을 해 왔습니다',
+  '가족들이 조용히 사진을 저장해 갔습니다',
+  '거래처 사장님이 "한번 태워 달라"고 했습니다'
+];
+
 /* =========================================================================
    STATE
    ========================================================================= */
@@ -10327,6 +10337,7 @@ function v17AucBid(idx, mult){
     S.spec.rep=clamp(num(S.spec.rep)+Math.round(num(d.rep)/2),0,100);
     a.log.unshift('낙찰 — '+d.name+' '+short(bid)+'원');
     v17Log('🔨 낙찰! '+d.name+' '+short(bid)+'원 — 럭셔리 컬렉션에 추가','good');
+    if(chance(0.7)) news('📸 '+pick(V17_REACT),'info');
     v17CheckTitles();
     save(true);
     return {ok:true, win:true, name:d.name, bid:bid, rival:num(it.rival)};
@@ -10366,6 +10377,7 @@ ACT.v17LuxBuy=function(el){
   v17Seen('lux',d.id);
   S.spec.rep=clamp(num(S.spec.rep)+Math.round(num(d.rep)/2),0,100);
   v17Log(d.icon+' '+d.name+' 구매 — '+short(d.price)+'원 · 유지비 월 '+short(d.upkeep)+'원','good');
+  if(chance(0.7)) news('📸 '+pick(V17_REACT),'info');
   v17CheckTitles();
   save(true); render();
 };
@@ -10668,7 +10680,7 @@ function hqMainPage(){
   var d=v17Office(), fx=v17Fx();
   var h='<div class="tiercard" style="border-color:var(--gold)">';
   h+='<div class="tname" style="color:var(--gold)">'+d.icon+' '+esc(d.name)+'</div>';
-  h+='<div class="tpct">재계 순위 '+((typeof v15MyRank==='function'&&v15MyRank())?v15MyRank()+'위':'-')+' · 기업가치 '+short(netWorth())+'원</div>';
+  h+='<div class="tpct">재계 순위 '+((typeof v15MyRank==='function'&&v15MyRank())?v15MyRank()+'위':'-')+' · 그룹 가치 '+short(netWorth())+'원</div>';
   h+='<div class="tbar"><i style="width:'+Math.round(v17Morale())+'%"></i></div>';
   h+='<div class="mini">직원 사기 '+Math.round(v17Morale())+' / 100 · 부서 효과 ×'+(Math.round(num(fx.power)*100)/100)+(num(fx.strike)<1?' · <b class="neg">파업 중</b>':'')+'</div></div>';
   h+=row('본사 직원',hqStaffCount()+'명');
@@ -10678,7 +10690,7 @@ function hqMainPage(){
   h+=row('본사 월 비용 합계',wonShort(v17HqOps()),'neg');
   if(fx.apBonus) h+=row('비서실 효과','일과 AP +'+fx.apBonus,'pos');
   h+='<div class="divider"></div>';
-  h+='<div class="inv-h">비서실 데일리 브리핑 <span>'+(v17DeptLv('exec')?'자동 정리':'비서실 1레벨에서 해금')+'</span></div>';
+  h+='<div class="inv-h">데일리 브리핑 <span>'+(v17DeptLv('exec')?'비서실 자동 정리':'기본 정리 · 비서실에서 강화')+'</span></div>';
   var br=(o.brief&&o.brief.length)?o.brief:v17Brief();
   var bl='';
   br.forEach(function(x){ bl+='<div class="mono-row"><span>'+x.icon+' '+esc(x.txt)+'</span></div>'; });
