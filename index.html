@@ -4794,7 +4794,8 @@ function row(k,v,cls){ return '<div class="kv"><span class="k">'+k+'</span><span
 function pageWork(){
   var sub=subOf('work','job');
   var ic=(typeof v15IssueCount==='function')?v15IssueCount():0;
-  var wchips=[['job','직장'],['find','구직'],['biz','사업'+(ic?' <span class="cnt">'+ic+'</span>':'')],['pol','정치'],['net','인맥'],['rank','재계'],['hq','🏢 본사']];
+  var hp=(typeof hrPromoPendingCount==='function')?hrPromoPendingCount():0;
+  var wchips=[['job','직장'],['find','구직'],['biz','사업'+(ic?' <span class="cnt">'+ic+'</span>':'')],['pol','정치'],['net','인맥'],['rank','재계'],['hq','🏢 본사'+(hp?' <span class="cnt">'+hp+'</span>':'')]];
   var h='<div class="screen">'+chips(wchips,sub,'work');
   if(sub==='job') h+=jobPage();
   else if(sub==='find') h+=findPage();
@@ -10766,6 +10767,10 @@ function v17Brief(){
   var f=flow(false);
   if(f.net<0) arr.push({icon:'⚠️', txt:'이번 달 순수지 '+signed(f.net)+'원 — 지출 구조 점검 필요'});
   else arr.push({icon:'💰', txt:'이번 달 순수지 '+signed(f.net)+'원 · 현금 '+short(S.cash)+'원'});
+  if(typeof hrPromoPendingCount==='function'){
+    var hp=hrPromoPendingCount();
+    if(hp>0) arr.push({icon:'📋', txt:'본사 인사팀: 정기 승진 대상자 '+hp+'명 보고 올라옴 — 본사 › 전사 인사에서 결재'});
+  }
   var loss=[];
   (S.biz||[]).forEach(function(b){ if(b.sold) return; var p=bizProfit(b,false); if(p<0) loss.push(b.name); });
   if(loss.length) arr.push({icon:'🏪', txt:'적자 사업장 ' + loss.length + '곳 — '+loss.slice(0,2).join(', ')+(loss.length>2?' 외':'')});
@@ -10792,6 +10797,7 @@ function v17DailyTick(){
   }
   v17AucOpen();
   v17CheckTitles();
+  if(typeof hrReviewDailyTick==='function') hrReviewDailyTick();
 }
 function v17QueueNegotiation(){
   if(!S||!S.v17) return;
@@ -10939,7 +10945,8 @@ function v17MoraleBar(){
 function pageHQ(){
   var sub=UI.v17hq||'main';
   var h='<div class="screen">';
-  h+=v17Chips([['main','본사'],['hr','👥 전사 인사'],['dept','8대 부서'],['talent','인재'],['neg','협상'],['king','킹메이커'],['agm','주총·소송']],sub,'hq');
+  var hp=(typeof hrPromoPendingCount==='function')?hrPromoPendingCount():0;
+  h+=v17Chips([['main','본사'],['hr','👥 전사 인사'+(hp?' <span class="cnt">'+hp+'</span>':'')],['dept','8대 부서'],['talent','인재'],['neg','협상'],['king','킹메이커'],['agm','주총·소송']],sub,'hq');
   if(sub==='hr') h+=hqHrPage();
   else if(sub==='dept') h+=hqDeptPage();
   else if(sub==='talent') h+=hqTalentPage();
@@ -11392,6 +11399,8 @@ function v17HomeStrip(){
   });
   h+='<div class="btn-row" style="margin-top:8px">'+
     '<button class="btn sm pri" data-act="v17OpenHQ">본사 관리</button>';
+  var hp=(typeof hrPromoPendingCount==='function')?hrPromoPendingCount():0;
+  if(hp>0) h+='<button class="btn sm gold" data-act="v17OpenHr">📋 승진 심사 '+hp+'명</button>';
   if(v17AucActive()) h+='<button class="btn sm gold" data-act="v17OpenAuc">경매 입찰</button>';
   if(v17NegotiationDue()) h+='<button class="btn sm gold" data-act="v17NegSheet">임금 협상</button>';
   h+='</div></div></div>';
@@ -12488,11 +12497,14 @@ function opFireRow(b,p,bid,eco,cash){
 function hqHrQuickCard(){
   var rows=hrOpRows(); if(!rows.length) return '';
   var s=hrSummary(rows), h='';
+  var rep=hrPromoReport(rows), hp=hrPromoPendingCount(rep);
+  if(hp) h+='<div class="note warn" style="margin-bottom:6px"><span class="ic">📋</span><div><b>전사 승진 심사 보고</b> — 승진 대상 <b>'+hp+'명</b> 결재 대기 · 축하금 '+short(rep.fee)+'원</div></div>';
   h+=row('운영 사업체',s.ops+'곳');
   h+=row('총 직원',s.staff+'명'+(s.moraleCnt?' · 평균 사기 '+s.avgMorale+' · 충성 '+s.avgLoyalty:''));
   h+=row('월 총 인건비',wonShort(s.pay));
   h+=row('위험 사업체',s.risk+'곳'+(s.risk?' (사기·충성 55 미만)':''),s.risk?'neg':'pos');
   if(s.risk) h+='<div class="note bad" style="margin-top:6px"><span class="ic">⚠️</span><div>'+s.risky.map(function(r){ return esc(r.name); }).join(', ')+' — 집중 케어가 필요합니다</div></div>';
+  if(hp) h+='<button class="btn gold full" data-act="v17Tab" data-set="hq" data-id="hr" style="margin-top:8px">📋 전사 승진 심사 보고 결재 ('+hp+'명)</button>';
   h+='<button class="btn pri full" data-act="v17Tab" data-set="hq" data-id="hr" style="margin-top:8px">🏢 전사 인사·직원 통합 관리</button>';
   return card('전사 인사 요약',s.ops+'개 사업체',h,'👥');
 }
@@ -12522,6 +12534,10 @@ function hqHrPage(){
     h+='<div class="note good" style="margin-top:6px"><span class="ic">✅</span><div>전 사업체 사기·충성 55 이상 — 안정 운영 중입니다.</div></div>';
   }
   var out=card('전사 인사·직원 통합 관리','본사 HQ · 운영 '+sum.ops+'곳',h,'🏢');
+
+  /* ---------- 1.5) 📋 전사 승진 심사 보고 (정기 인사철) ---------- */
+  var rep=hrPromoReport(rows);
+  var outP=card('전사 승진 심사 보고','정기 인사철 3·6·9·12월'+(hrPromoPendingCount(rep)?' · 결재 대기 '+rep.count+'명':''),hqHrPromoBody(rows,rep),'📋');
 
   /* ---------- 2) 원탭 일괄 관리 ---------- */
   var b='';
@@ -12661,7 +12677,274 @@ function hqHrPage(){
   });
   l+='<div class="mini" style="margin-top:6px">행을 누르면 해당 사업체의 <b>👥 직원 관리</b> 시트가 바로 열립니다. 각 사업체 카드의 👥 직원 버튼도 그대로 있습니다.</div>';
   var out3=card('사업체별 직원 현황','운영 '+rows.length+'곳 · 눌러서 바로 관리',l,'📋');
-  return out+out2+out3;
+  return out+outP+out2+out3;
+}
+
+/* =========================================================================
+   v1.8.1 추가 — 📋 정기 인사철(3·6·9·12월) · 전사 승진 심사 보고·일괄 승진 결재
+   - 인사팀이 운영 사업체의 승진 대상자(알바→신입/신입→경력직/경력직→팀장급)를
+     교육·충성도·사기·근속 조건으로 집계해 보고한다.
+   - 한 주기(인사철~다음 인사철 전월)에 결재 1회 · 단계별 선택 · 보류 가능.
+   ========================================================================= */
+var HR_PROMO_RULES=[
+  {from:'part', to:'junior', label:'알바→신입', work:1, service:0, lead:0, loyalty:50, morale:50, tenure:20,
+   why:'실무 교육 Lv.1 · 충성도 50 · 사기 50 · 운영 20일 이상'},
+  {from:'junior', to:'senior', label:'신입→경력직', work:2, service:1, lead:0, loyalty:60, morale:55, tenure:40,
+   why:'실무 교육 Lv.2 · 서비스 교육 Lv.1 · 충성도 60 · 사기 55 · 운영 40일 이상'},
+  {from:'senior', to:'lead', label:'경력직→팀장급', work:2, service:1, lead:1, loyalty:65, morale:60, tenure:40,
+   why:'실무 Lv.2 · 서비스 Lv.1 · 리더십 Lv.1 · 충성도 65 · 사기 60 · 운영 40일 이상'}
+];
+function hrRevState(){
+  if(!S.hrRev||typeof S.hrRev!=='object') S.hrRev={};
+  var rv=S.hrRev;
+  if(rv.notifiedCycle===undefined) rv.notifiedCycle=-1;
+  if(rv.doneCycle===undefined) rv.doneCycle=-1;
+  if(rv.holdCycle===undefined) rv.holdCycle=-1;
+  return rv;
+}
+function hrIsReviewMonth(day){ return (calOf(day).m%3)===0; }
+/* 인사 주기 = 인사철 달(3·6·9·12월)부터 다음 인사철 전달까지 (3개월) */
+function hrCycleKey(day){
+  var c=calOf(day), off=((c.m-3)%3+3)%3, am=c.m-off, ay=c.y;
+  if(am<=0){ am+=12; ay-=1; }
+  return ay*12+(am-1);
+}
+function hrNextReview(day){
+  var c=calOf(day), mi=c.y*12+(c.m-1);
+  for(var k=1;k<=12;k++){
+    var mi2=mi+k, mm=mi2%12+1;
+    if(mm%3===0) return {months:k, y:Math.floor(mi2/12), m:mm};
+  }
+  return {months:0, y:c.y, m:c.m};
+}
+function hrPromoMet(r, ru){
+  if(!r||!r.staffed||r.staff<=0) return false;
+  if(num(r.roles[ru.from],0)<=0) return false;
+  var ten=S.day-num(r.b.day,S.day);
+  if(ten<num(ru.tenure,0)) return false;
+  if(r.loyalty<num(ru.loyalty,0)) return false;
+  if(r.morale<num(ru.morale,0)) return false;
+  if(num(r.hr.train.work,0)<num(ru.work,0)) return false;
+  if(num(r.hr.train.service,0)<num(ru.service,0)) return false;
+  if(num(r.hr.train.lead,0)<num(ru.lead,0)) return false;
+  return true;
+}
+function hrPromoPreview(r, steps){
+  var h2=JSON.parse(JSON.stringify(hrFix(r.b)));
+  var n=0;
+  steps.forEach(function(s){
+    h2.roles[s.rule.from]=Math.max(0,num(h2.roles[s.rule.from],0)-s.count);
+    h2.roles[s.rule.to]=num(h2.roles[s.rule.to],0)+s.count;
+    n+=s.count;
+  });
+  /* 승인 시와 동일하게 사기 +1.5/명 · 충성도 +2/명 반영해 미리보기를 정확히 */
+  h2.loyalty=clamp(num(h2.loyalty,50)+2*n,0,100);
+  var mor=clamp(num(r.b.morale,60)+1.5*n,0,100);
+  return bizPnLPatch(r.b,{hr:h2, morale:mor});
+}
+function hrPromoReport(rows){
+  rows=rows||hrOpRows();
+  var stepTot={}, bizList=[], count=0, fee=0, payDelta=0, netDelta=0;
+  HR_PROMO_RULES.forEach(function(ru){ stepTot[ru.from]={rule:ru, count:0, fee:0, biz:0}; });
+  rows.forEach(function(r){
+    if(!r.staffed||r.staff<=0) return;
+    var steps=[];
+    HR_PROMO_RULES.forEach(function(ru){
+      if(!hrPromoMet(r,ru)) return;
+      var cnt=Math.max(0,Math.floor(num(r.roles[ru.from],0)));
+      if(cnt<=0) return;
+      steps.push({rule:ru, count:cnt, fee:hrPromoCost(r.b)*cnt});
+    });
+    if(!steps.length) return;
+    var pv=hrPromoPreview(r, steps);
+    var n=0, f=0;
+    steps.forEach(function(s){
+      n+=s.count; f+=s.fee;
+      stepTot[s.rule.from].count+=s.count; stepTot[s.rule.from].fee+=s.fee; stepTot[s.rule.from].biz++;
+    });
+    var pd=num(pv.pay,0)-num(r.p.pay,0), nd=num(pv.net,0)-num(r.p.net,0);
+    count+=n; fee+=f; payDelta+=pd; netDelta+=nd;
+    bizList.push({r:r, steps:steps, count:n, fee:f, payDelta:pd, netDelta:nd});
+  });
+  return {biz:bizList, steps:stepTot, count:count, fee:fee, payDelta:payDelta, netDelta:netDelta};
+}
+function hrPromoPendingCount(rep){
+  var rv=hrRevState(), cyc=hrCycleKey(S.day);
+  if(rv.doneCycle===cyc||rv.holdCycle===cyc) return 0;
+  rep=rep||hrPromoReport();
+  return rep.count;
+}
+function hrPromoMissing(r){
+  if(!r||!r.staffed||r.staff<=0) return null;
+  for(var i=0;i<HR_PROMO_RULES.length;i++){
+    var ru=HR_PROMO_RULES[i], cnt=Math.max(0,Math.floor(num(r.roles[ru.from],0)));
+    if(cnt<=0) continue;
+    if(hrPromoMet(r,ru)) continue;
+    var miss=[], ten=S.day-num(r.b.day,S.day);
+    if(ten<num(ru.tenure,0)) miss.push('운영 '+ru.tenure+'일 이상');
+    if(num(r.hr.train.work,0)<num(ru.work,0)) miss.push('실무 교육 Lv.'+ru.work);
+    if(num(r.hr.train.service,0)<num(ru.service,0)) miss.push('서비스 교육 Lv.'+ru.service);
+    if(num(r.hr.train.lead,0)<num(ru.lead,0)) miss.push('리더십 Lv.'+ru.lead);
+    if(r.loyalty<num(ru.loyalty,0)) miss.push('충성도 '+ru.loyalty+' (현재 '+r.loyalty+')');
+    if(r.morale<num(ru.morale,0)) miss.push('사기 '+ru.morale+' (현재 '+r.morale+')');
+    return {rule:ru, count:cnt, miss:miss};
+  }
+  return null;
+}
+function hrPromoApply(filterFrom){
+  var rv=hrRevState(), cyc=hrCycleKey(S.day);
+  if(rv.holdCycle===cyc) return {ok:false, why:'이번 인사철 승진 보고를 보류했습니다 — 보류 해제 후 결재하세요'};
+  if(rv.doneCycle===cyc) return {ok:false, why:'이번 인사철 승진 결재는 이미 완료했습니다'};
+  var rep=hrPromoReport();
+  var plan=[], count=0, fee=0;
+  rep.biz.forEach(function(bx){
+    var steps=bx.steps.filter(function(s){ return !filterFrom||s.rule.from===filterFrom; });
+    if(!steps.length) return;
+    var n=0, f=0;
+    steps.forEach(function(s){ n+=s.count; f+=s.fee; });
+    plan.push({r:bx.r, steps:steps, count:n, fee:f});
+    count+=n; fee+=f;
+  });
+  if(!count) return {ok:false, why:(filterFrom?(hrRoleDef(filterFrom).name+' 출신 승진 대상자가 없습니다'):'승진 대상자가 없습니다')};
+  if(num(S.cash)<fee) return {ok:false, why:'승진 축하금 '+short(fee)+'원이 부족합니다 (보유 '+short(S.cash)+'원)'};
+  if(fee>0) S.cash-=fee;
+  var stepTxt={}, payBefore=0, netBefore=0, payAfter=0, netAfter=0;
+  plan.forEach(function(x){ payBefore+=num(x.r.p.pay,0); netBefore+=num(x.r.p.net,0); });
+  plan.forEach(function(x){
+    var b=x.r.b, h=hrFix(b);
+    x.steps.forEach(function(s){
+      h.roles[s.rule.from]=Math.max(0,num(h.roles[s.rule.from],0)-s.count);
+      h.roles[s.rule.to]=num(h.roles[s.rule.to],0)+s.count;
+      stepTxt[s.rule.label]=(stepTxt[s.rule.label]||0)+s.count;
+    });
+    b.morale=clamp(num(b.morale,60)+1.5*x.count,0,100);
+    h.loyalty=clamp(num(h.loyalty,50)+2*x.count,0,100);
+    hrSync(b);
+    var pv=bizPnL(b,false);
+    payAfter+=num(pv.pay,0); netAfter+=num(pv.net,0);
+  });
+  rv.doneCycle=cyc;
+  rv.last={day:S.day, count:count, fee:fee, payDelta:payAfter-payBefore, netDelta:netAfter-netBefore,
+    steps:stepTxt, filter:(filterFrom||'all'), biz:plan.length};
+  var st=[]; for(var k in stepTxt){ st.push(k+' '+stepTxt[k]+'명'); }
+  news('📋 전사 승진 결재 완료 — '+count+'명 승인 ('+st.join(' · ')+') · 축하금 '+short(fee)+'원 · 월 인건비 '+signedWon(rv.last.payDelta)+' · 월 순익 '+signedWon(rv.last.netDelta),'good');
+  return {ok:true, count:count, fee:fee, payDelta:rv.last.payDelta, netDelta:rv.last.netDelta, steps:stepTxt};
+}
+function hrReviewDailyTick(){
+  if(!S) return;
+  var c=calOf(S.day);
+  if((c.m%3)!==0) return;
+  var rv=hrRevState(), cyc=hrCycleKey(S.day);
+  if(rv.notifiedCycle===cyc) return;
+  rv.notifiedCycle=cyc;
+  if(rv.doneCycle===cyc||rv.holdCycle===cyc) return;
+  var rep=hrPromoReport();
+  if(rep.count>0){
+    var txt='📣 본사 인사팀: 정기 승진 대상자 '+rep.count+'명 보고 올라옴 — 본사 › 전사 인사에서 결재';
+    news(txt,'info');
+    try{ toast(txt,'good'); }catch(e){}
+  }
+}
+ACT.v181HrApproveAll=function(){
+  var res=hrPromoApply(null);
+  if(!res.ok) return toast(res.why,'bad');
+  toast('✅ 전사 승진 승인 '+res.count+'명 · 축하금 '+short(res.fee)+'원','good');
+  save(true); render();
+};
+ACT.v181HrApproveStep=function(el){
+  var from=el&&el.getAttribute('data-from');
+  if(!HR_ROLES[from]||from==='lead') return;
+  var res=hrPromoApply(from);
+  if(!res.ok) return toast(res.why,'bad');
+  toast('✅ '+hrRoleDef(from).name+' 출신 승진 '+res.count+'명 승인 · '+short(res.fee)+'원','good');
+  save(true); render();
+};
+ACT.v181HrHold=function(){
+  var rv=hrRevState(), cyc=hrCycleKey(S.day), nx=hrNextReview(S.day);
+  rv.holdCycle=cyc;
+  news('🕒 본사 인사팀: 이번 인사철 승진 보고 보류 — 다음 인사철('+nx.m+'월)에 재상신','info');
+  toast('이번 인사철 승진 보고를 보류했습니다 (다음 인사철 '+nx.m+'월)','info');
+  save(true); render();
+};
+ACT.v181HrUnhold=function(){
+  var rv=hrRevState(); rv.holdCycle=-1;
+  toast('보류 해제 — 지금 승진 결재할 수 있습니다','info');
+  save(true); render();
+};
+ACT.v17OpenHr=function(){ UI.tab='work'; UI.sub.work='hq'; UI.v17hq='hr'; closeSheet(); render(); };
+
+/* 📋 전사 승진 심사 보고 카드 본문 */
+function hqHrPromoBody(rows, rep){
+  rows=rows||hrOpRows(); rep=rep||hrPromoReport(rows);
+  var rv=hrRevState(), cyc=hrCycleKey(S.day), c=calOf(S.day);
+  var isRev=hrIsReviewMonth(S.day), nx=hrNextReview(S.day);
+  var held=(rv.holdCycle===cyc), done=(rv.doneCycle===cyc);
+  var nextTxt='다음 인사철('+nx.m+'월)까지 '+nx.months+'개월';
+  var h='';
+  if(isRev){
+    if(done) h+='<div class="note good"><span class="ic">📣</span><div><b>정기 인사철 — '+c.m+'월</b> · 이번 분기 승진 결재를 완료했습니다'+(rv.last?' — '+rv.last.count+'명 승인':'')+'</div></div>';
+    else if(held) h+='<div class="note warn"><span class="ic">📣</span><div><b>정기 인사철 — '+c.m+'월</b> · 이번 분기 승진 보고를 보류했습니다</div></div>';
+    else h+='<div class="note warn"><span class="ic">📣</span><div><b>정기 인사철 — '+c.m+'월</b> · 본사 인사팀이 이번 분기 승진 심사 보고를 올렸습니다'+(rep.count?' — <b>승진 대상 '+rep.count+'명</b>':' — 대상 0명')+'</div></div>';
+  } else h+='<div class="note"><span class="ic">🗓️</span><div>'+nextTxt+' · 정기 인사철은 3·6·9·12월. 조건을 충족한 직원은 지금 바로 수시 결재할 수 있습니다.</div></div>';
+  if(held){
+    h+='<div class="note warn" style="margin-top:6px"><span class="ic">🕒</span><div><b>이번 인사철 승진 보고 보류</b> — '+nextTxt+' 후 재상신됩니다.'+(rep.count?' 현재 조건 충족 '+rep.count+'명.':'')+'</div></div>';
+  } else if(done && rv.last){
+    var L=rv.last, st=[];
+    for(var k in (L.steps||{})) st.push(k+' '+L.steps[k]+'명');
+    h+='<div class="note good" style="margin-top:6px"><span class="ic">✅</span><div><b>이번 인사철 승진 결재 완료</b> — '+L.count+'명 승인 ('+esc(st.join(' · '))+') · 축하금 '+short(L.fee)+'원 · 월 인건비 '+signedWon(L.payDelta)+' · 월 순익 '+signedWon(L.netDelta)+'<br><span class="mini">'+nextTxt+' 후 다음 인사철 결재</span></div></div>';
+    if(rep.count>0) h+='<div class="note" style="margin-top:6px"><span class="ic">📋</span><div>다음 인사철 상신 예정 후보 <b>'+rep.count+'명</b> — '+nextTxt+'</div></div>';
+  }
+  if(rep.count>0){
+    h+='<div class="stats" style="margin-top:8px">';
+    HR_PROMO_RULES.forEach(function(ru){
+      var st=rep.steps[ru.from]||{count:0};
+      h+='<div class="stat"><div class="k">'+ru.label+'</div><div class="v"'+(st.count?'':' style="color:var(--muted)"')+'>'+st.count+'<small>명</small></div></div>';
+    });
+    h+='</div>';
+    var poor=num(S.cash)<rep.fee;
+    h+=row('승진 축하금 합계',short(rep.fee)+'원'+(poor?' <b class="neg">(현금 부족)</b>':''),poor?'neg':'');
+    h+=row('월 인건비 증가',signedWon(rep.payDelta),'neg');
+    h+=row('예상 월 순익 변화',signedWon(rep.netDelta),rep.netDelta>=0?'pos':'neg');
+    h+='<div class="mini">승진 시 1명당 사기 +1.5 · 충성도 +2 · 숙련도·인력 기여 상승으로 매출 상한이 올라갑니다.</div>';
+    h+='<div class="inv-h">🏪 사업체별 추천 승진 <span>축하금 · 월 인건비</span></div>';
+    rep.biz.forEach(function(bx){
+      var sl=[];
+      bx.steps.forEach(function(s){ sl.push(s.rule.label+' <b>'+s.count+'명</b>'); });
+      h+='<div class="item"><div class="body"><div class="t">'+esc(bx.r.icon)+' '+esc(bx.r.name)+' <span class="tag gold">승진 '+bx.count+'명</span></div>'+
+        '<div class="d">'+sl.join(' · ')+'</div>'+
+        '<div class="d">축하금 '+short(bx.fee)+'원 · 월 인건비 '+signedWon(bx.payDelta)+' · 월 순익 '+signedWon(bx.netDelta)+'</div></div></div>';
+    });
+    if(!done && !held){
+      h+='<button class="btn '+(poor?'':'pri')+' full" data-act="v181HrApproveAll" style="margin-top:8px">✅ 전사 일괄 승진 승인 ('+rep.count+'명 · 축하금 '+short(rep.fee)+'원)</button>';
+      var sbtn='';
+      HR_PROMO_RULES.forEach(function(ru){
+        var st=rep.steps[ru.from]; if(!st||!st.count) return;
+        var p1=num(S.cash)<st.fee;
+        sbtn+='<button class="btn sm'+(p1?'':' gold')+'" data-act="v181HrApproveStep" data-from="'+ru.from+'">'+ru.label+' '+st.count+'명만 ('+short(st.fee)+')</button>';
+      });
+      h+='<div class="btn-row" style="margin-top:6px">'+sbtn+'</div>';
+      h+='<div class="mini" style="margin-top:4px">단계별 선택 승진 — 위 버튼은 해당 단계만 승인합니다. (이번 인사철 결재 1회 · '+nextTxt+')</div>';
+      h+='<button class="btn ghost full" data-act="v181HrHold" style="margin-top:6px">🕒 이번 인사철 보류 (다음 인사철 재상신)</button>';
+    } else if(held){
+      h+='<button class="btn full" data-act="v181HrUnhold" style="margin-top:8px">↩️ 보류 해제 (지금 결재하기)</button>';
+    }
+  } else if(!done && !held){
+    h+='<div class="note" style="margin-top:8px"><span class="ic">📋</span><div>현재 승진 조건을 충족한 직원이 없습니다 — '+nextTxt+'<br><span class="mini">정기 인사철(3·6·9·12월)에 본사 인사팀이 조건을 충족한 직원을 다시 심사해 보고합니다.</span></div></div>';
+  }
+  if(!done){
+    h+='<div class="inv-h">📏 승진 심사 기준 <span>사업체 전체 평가</span></div>';
+    HR_PROMO_RULES.forEach(function(ru){ h+='<div class="mini" style="margin-bottom:2px"><b>'+ru.label+'</b> — '+ru.why+'</div>'; });
+    var hints=[];
+    rows.forEach(function(r){ var ms=hrPromoMissing(r); if(ms) hints.push({r:r, ms:ms}); });
+    if(hints.length){
+      h+='<div class="inv-h">🧭 다음 인사철 준비 <span>조건 미달 사업체</span></div>';
+      hints.slice(0,4).forEach(function(x){
+        h+='<div class="mono-row"><span>'+esc(x.r.icon)+' '+esc(x.r.name)+' ('+x.ms.rule.label+' '+x.ms.count+'명)</span></div>';
+        h+='<div class="mini" style="margin:-2px 0 5px">부족: '+esc(x.ms.miss.join(' · '))+'</div>';
+      });
+    }
+  }
+  return h;
 }
 
 /* =========================================================================
