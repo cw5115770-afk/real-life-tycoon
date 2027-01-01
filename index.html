@@ -653,8 +653,8 @@ main{flex:1 1 auto;padding:0 14px calc(168px + env(safe-area-inset-bottom));min-
    리얼 인생 타이쿤 v1.0 REAL — core utilities
    ========================================================================= */
 'use strict';
-var APP_VER='v1.7 REAL';
-var SAVE_VERSION=6;
+var APP_VER='v1.8 REAL';
+var SAVE_VERSION=7;
 var KEY_AUTO='rlt_save_auto', KEY_SLOT='rlt_slot_', KEY_UI='rlt_ui', KEY_MP='rlt_mp_room', KEY_META='rlt_meta';
 var START_Y=2026, START_M=3, START_D=2;   /* 2026-03-02 (월) 고1 입학 */
 var DAY_MS=86400000;
@@ -982,22 +982,25 @@ var SURGERIES=[
 function surgDef(t){ for(var i=0;i<SURGERIES.length;i++) if(SURGERIES[i].id===t) return SURGERIES[i]; return null; }
 
 /* ---------------- 스펙 ---------------- */
-/* 항목별 상한: 학벌 25 · 어학 18 · 자격증 45 · 경력 18 · 성과 20 */
+/* 항목별 상한: 학벌 25 · 어학 18 · 자격증 45 · 경력 18 · 성과 20
+   v1.8 — 사업·CEO 경력(운영 기간)과 경영 성과(기업가치·규모·순익)도 경력·성과에 반영 */
 function specParts(){
   var s=S.spec||{}, e=S.edu||{};
-  var edu=(e.tier||0)*5.0, lang=Math.min(18,(s.lang||0)*3.6);
+  var edu=clamp(num(e.tier,0),0,5)*5.0, lang=Math.min(18,(s.lang||0)*3.6);
   var certSum=0;
   (s.cert||[]).forEach(function(id){
     for(var i=0;i<CERTS.length;i++) if(CERTS[i].id===id){ certSum+=CERTS[i].spec; break; }
   });
   var cert=Math.min(45,certSum);
-  var yrs=(s.career||0)+(S.job?num(S.job.years):0);
+  var bizYrs=(typeof bizSpecCareerYears==='function')?bizSpecCareerYears():0;
+  var bizPerf=(typeof bizSpecPerf==='function')?bizSpecPerf():0;
+  var yrs=(s.career||0)+(S.job?num(S.job.years):0)+bizYrs;
   var career=Math.min(18,yrs*2.0);
-  var pf=Math.max(num(s.perf),S.job?num(S.job.perf):0);
+  var pf=Math.max(num(s.perf),S.job?num(S.job.perf):0,bizPerf);
   var perf=Math.min(20,pf*0.4);
   var raw=edu+lang+cert+career+perf;
   return {edu:edu, eduMax:25, lang:lang, langMax:18, cert:cert, certMax:45, certRaw:certSum,
-    career:career, careerMax:18, perf:perf, perfMax:20, yrs:yrs, raw:raw,
+    career:career, careerMax:18, perf:perf, perfMax:20, yrs:yrs, bizYrs:bizYrs, bizPerf:bizPerf, raw:raw,
     total:Math.round(clamp(raw,0,100))};
 }
 function specScore(){ return specParts().total; }
@@ -1202,16 +1205,18 @@ function execPayroll(b){
   return t;
 }
 
-/* ---------------- 지점 · 가맹 확장 (1~10호점) ---------------- */
-var BRANCH_MAX=10;
+/* ---------------- 지점 · 가맹 확장 (1~100호점, v1.8) ---------------- */
+var BRANCH_MAX=100;
 function branchN(b){ return clamp(Math.floor(num(b.branches,1)),1,BRANCH_MAX); }
 function branchRevMult(n){ return Math.pow(clamp(n,1,BRANCH_MAX),1.05); }   /* 매출은 늘지만 체감 */
 function branchRentMult(n){ return 1+0.80*(clamp(n,1,BRANCH_MAX)-1); }     /* 본사 일괄 계약 */
 function branchUtilMult(n){ return 1+0.75*(clamp(n,1,BRANCH_MAX)-1); }
 function branchNeedMult(n){ return 1+0.85*(clamp(n,1,BRANCH_MAX)-1); }     /* 필요 인력 */
-function bizBranchCost(eco,n){    /* n = 새로 여는 호점 (2~10) */
+function bizBranchCost(eco,n){    /* n = 새로 여는 호점 (2~100) — 선형 증가(호점당 +2%p), 100호점에서도 폭주 없음 */
   var base=bizUnitNeed(eco);
-  return Math.max(1000000,Math.round(base*0.45*Math.pow(1.16,n-2)/100000)*100000);
+  var k=Math.max(0,Math.min(BRANCH_MAX,n)-2);
+  var mult=1+0.02*k;
+  return Math.max(1000000,Math.round(base*0.45*mult/100000)*100000);
 }
 
 /* ---------------- R&D (Lv.1~5) ---------------- */
@@ -2275,6 +2280,107 @@ var V17_REACT=[
 ];
 
 /* =========================================================================
+   DATA 4 — v1.8 REAL · 사업체 매각(양도) · 지점 100호점 스케일 · 직원 HR
+   ========================================================================= */
+
+/* ---------------- 지점 스케일 보너스 (10호점마다 지역 본부/물류/가맹) ---------------- */
+var BRANCH_HUB_EVERY=10;
+var BRANCH_HUB_BONUS=0.03;                 /* 지역 본부 1단계(10호점)마다 매출 +3% */
+function branchHubTier(n){ return Math.floor(clamp(Math.floor(num(n,1)),1,BRANCH_MAX)/BRANCH_HUB_EVERY); }
+function branchHubBonusMul(n){ return 1+BRANCH_HUB_BONUS*branchHubTier(n); }
+function branchNextHub(n){
+  var t=branchHubTier(n), maxT=Math.floor(BRANCH_MAX/BRANCH_HUB_EVERY);
+  if(t>=maxT) return 0;
+  return (t+1)*BRANCH_HUB_EVERY;
+}
+function branchBulkCost(eco,fromN,k){
+  var t=0, end=Math.min(BRANCH_MAX,fromN+k);
+  for(var n=fromN+1;n<=end;n++) t+=bizBranchCost(eco,n);
+  return t;
+}
+function branchShrinkRefund(eco,n){
+  if(n<=1) return 0;
+  return Math.round(bizBranchCost(eco,n)*0.6/100000)*100000;
+}
+
+/* ---------------- 매각(양도) 수수료 ---------------- */
+var BIZ_SALE_FEE=0.05;                     /* 중개·세무 수수료 5% */
+
+/* ---------------- 직원 역할(등급) — 급여·인력 기여·숙련 ---------------- */
+var HR_ROLES={
+  part:{id:'part', name:'알바', icon:'🧑', wage:0.68, cap:0.70, skill:25,
+    desc:'단기·시급 — 급여 68% · 숙련 25 · 이탈 위험 높음'},
+  junior:{id:'junior', name:'신입', icon:'🧑‍🎓', wage:1.00, cap:1.00, skill:45,
+    desc:'표준 정직원 — 급여 100% · 숙련 45'},
+  senior:{id:'senior', name:'경력직', icon:'🧑‍💼', wage:1.35, cap:1.25, skill:70,
+    desc:'숙련 인력 — 급여 135% · 숙련 70 · 즉시 전력'},
+  lead:{id:'lead', name:'팀장급', icon:'👑', wage:1.75, cap:1.40, skill:90,
+    desc:'매장 리더 — 급여 175% · 숙련 90 · 팀장 지정 가능'}
+};
+var HR_ROLE_KEYS=['part','junior','senior','lead'];
+function hrRoleDef(k){ return HR_ROLES[k]||HR_ROLES.junior; }
+function hrNextRole(k){ var i=HR_ROLE_KEYS.indexOf(k); return (i>=0&&i<HR_ROLE_KEYS.length-1)?HR_ROLE_KEYS[i+1]:null; }
+function hrPrevRole(k){ var i=HR_ROLE_KEYS.indexOf(k); return (i>0)?HR_ROLE_KEYS[i-1]:null; }
+
+/* ---------------- 연봉 수준 ---------------- */
+var HR_WAGES={
+  low:{id:'low', name:'박봉', icon:'🪙', mult:0.80, gross:-0.03, mood:-1.6, loyal:-1.6, turnover:0.030,
+    desc:'급여 80% · 매출 −3% · 사기·충성 하락 · 이직 위험 ↑'},
+  standard:{id:'standard', name:'표준', icon:'⚖️', mult:1.00, gross:0, mood:0, loyal:0, turnover:0,
+    desc:'업계 평균 — 기준'},
+  high:{id:'high', name:'업계 최고', icon:'💎', mult:1.28, gross:0.03, mood:1.4, loyal:2.0, turnover:-0.015,
+    desc:'급여 128% · 매출 +3% · 사기·충성 상승 · 이직 위험 ↓'}
+};
+var HR_WAGE_KEYS=['low','standard','high'];
+function hrWageDef(id){ return HR_WAGES[id]||HR_WAGES.standard; }
+
+/* ---------------- 복지 패키지 ---------------- */
+var HR_WELFARE=[
+  {id:'meal', name:'식대·간식', icon:'🍱', costPer:40000, mood:1.2, loyal:0.9,
+    desc:'1인 4만/월 · 사기 +1.2 · 충성 +0.9 (매월)'},
+  {id:'health', name:'4대보험·건강검진', icon:'🏥', costPer:70000, mood:0.4, loyal:1.4, accident:0.5, turnover:-0.008,
+    desc:'1인 7만/월 · 충성 +1.4 · 무단결근·사고 위험 절반'},
+  {id:'leave', name:'연차·리프레시', icon:'🌴', costPer:60000, mood:1.8, loyal:0.7, hpLoss:0.88,
+    desc:'1인 6만/월 · 사기 +1.8 · 충성 +0.7 · 매장 상태 악화 −12%'},
+  {id:'incentive', name:'인센티브제', icon:'📈', costPer:20000, costPct:0.025, gross:0.04, mood:0.6, loyal:1.2,
+    desc:'매출 2.5% + 1인 2만/월 · 매출 +4% · 사기 +0.6 · 충성 +1.2'}
+];
+function hrWelfareDef(id){ for(var i=0;i<HR_WELFARE.length;i++) if(HR_WELFARE[i].id===id) return HR_WELFARE[i]; return null; }
+
+/* ---------------- 교육·훈련 (사업체 전체 · Lv.0~5) ---------------- */
+var HR_TRAIN=[
+  {id:'work', name:'실무 교육', icon:'🛠', max:5, base:0.35,
+    desc:'단계당 매출 효율 +2%'},
+  {id:'service', name:'서비스 교육', icon:'🎯', max:5, base:0.30,
+    desc:'단계당 별점 방어 +0.02/월 · 손님 불만 위험 −10%'},
+  {id:'safety', name:'안전·위생 교육', icon:'🦺', max:5, base:0.25,
+    desc:'단계당 사고·무단결근 위험 −6% · 매장 상태 악화 −5%'},
+  {id:'lead', name:'리더십 워크숍', icon:'🧭', max:5, base:0.40,
+    desc:'단계당 사기 +0.3 · 충성 +0.2/월 · 팀장 효과 강화'}
+];
+function hrTrainDef(id){ for(var i=0;i<HR_TRAIN.length;i++) if(HR_TRAIN[i].id===id) return HR_TRAIN[i]; return null; }
+function hrTrainMaxTotal(){ return HR_TRAIN.length*5; }
+
+/* ---------------- 학벌·경력 업그레이드 (v1.8 — 스펙 정체 해소) ----------------
+   학벌 점수 = edu.tier × 5점 (최대 25). 낮은 학벌로 79점에 막혀도 돈과 시간으로 뚫는다. */
+var EDU_UPGRADES=[
+  {id:'credit', name:'학점은행제·편입', icon:'📘', cost:12000000, days:80, target:3,
+   univ:'학점은행제 4년제(편입)', needTier:0, needBiz:false,
+   desc:'고졸·전문대 → 4년제 학사 · 학벌 15점 · 80일 과정'},
+  {id:'grad', name:'국내 명문대 대학원', icon:'🎓', cost:45000000, days:200, target:4,
+   univ:'국내 명문대 대학원 석사', needTier:3, needBiz:false,
+   desc:'석사 학위 · 학벌 20점 · 200일 과정'},
+  {id:'mba', name:'해외 MBA (미국·유럽)', icon:'🌍', cost:120000000, days:300, target:5,
+   univ:'해외 명문 MBA', needTier:3, needBiz:false,
+   desc:'최상위 학벌 25점 · 인맥 +3 · 300일 과정'},
+  {id:'amp', name:'경영자 최고위 과정 (AMP)', icon:'🏛️', cost:30000000, days:60, target:4,
+   univ:'경영자 최고위 과정(AMP)', needTier:0, needBiz:true,
+   desc:'사업가·CEO 대상 · 학벌 20점 · 인맥 +3 · 60일 과정'}
+];
+function eduUpgradeDef(id){ for(var i=0;i<EDU_UPGRADES.length;i++) if(EDU_UPGRADES[i].id===id) return EDU_UPGRADES[i]; return null; }
+var EDU_TIER_NAMES=['고졸','전문대','4년제(중위)','4년제 학사','대학원 석사','SKY·명문대·MBA'];
+
+/* =========================================================================
    STATE
    ========================================================================= */
 var S=null;
@@ -2436,6 +2542,9 @@ function migrate(o){
   s.look.care=s.look.care||{}; s.look.surg=s.look.surg||[];
   s.wear=s.wear||{clothes:'',shoes:'',watch:'',glasses:''};
   s.spec=s.spec||{lang:0,cert:[],career:0,perf:0,network:0,rep:0}; s.spec.cert=s.spec.cert||[];
+  s.edu=s.edu||{tier:0,univ:'고졸',major:'',grad:false};
+  s.edu.tier=clamp(num(s.edu.tier,0),0,5);
+  if(!s.edu.univ) s.edu.univ=EDU_TIER_NAMES[s.edu.tier]||'고졸';
   s.family=s.family||{dating:null,married:false,spouse:null,kids:[]}; s.family.kids=s.family.kids||[];
   s.family.kids.forEach(function(k){ if(!k.custody) k.custody='self'; });
   if(s.family.marriedDay===undefined) s.family.marriedDay=0;
@@ -2451,12 +2560,13 @@ function migrate(o){
     b.rnd=clamp(num(b.rnd,0),0,RND_MAX);
     if(!b.taxMode) b.taxMode='honest';
     if(b.ipo===undefined) b.ipo=null;
-    b.morale=clamp(num(b.morale,60),0,100);
+    b.morale=clamp(num(b.morale,70),0,100);
     b.revMod=num(b.revMod,1); b.revUntil=num(b.revUntil,0);
     b.cogsMod=num(b.cogsMod,0); b.cogsUntil=num(b.cogsUntil,0);
     if(b.issue===undefined) b.issue=null;
     if(!b.cool||typeof b.cool!=='object') b.cool={};
     if(b.wageMod===undefined) b.wageMod=0;
+    if(typeof hrSync==='function') hrSync(b);      /* v1.8 — 직원 HR 기본값(현재 staff, 표준 처우) */
   });
   s.subs=s.subs||[]; s.spy=s.spy||{};
   if(s.famBiz){
@@ -2469,12 +2579,13 @@ function migrate(o){
     if(!s.famBiz.hp) s.famBiz.hp=100;
     if(!s.famBiz.rating) s.famBiz.rating=4.3;
     if(!s.famBiz.baseProfit) s.famBiz.baseProfit=num(s.famBiz.profit,2000000);
-    s.famBiz.morale=clamp(num(s.famBiz.morale,60),0,100);
+    s.famBiz.morale=clamp(num(s.famBiz.morale,70),0,100);
     s.famBiz.revMod=num(s.famBiz.revMod,1); s.famBiz.revUntil=num(s.famBiz.revUntil,0);
     s.famBiz.cogsMod=num(s.famBiz.cogsMod,0); s.famBiz.cogsUntil=num(s.famBiz.cogsUntil,0);
     if(s.famBiz.issue===undefined) s.famBiz.issue=null;
     if(!s.famBiz.cool||typeof s.famBiz.cool!=='object') s.famBiz.cool={};
     if(s.famBiz.wageMod===undefined) s.famBiz.wageMod=0;
+    if(typeof hrSync==='function') hrSync(s.famBiz);
   }
   s.pol=polFix(s.pol);
   s.holdings=s.holdings||{}; s.coins=s.coins||{};
@@ -2592,7 +2703,9 @@ function bizPnL(b,actual){
   var capMax=num(eco.capMax,1.4);
   var need=num(eco.needStaff,1)*branchNeedMult(n);
   var staff=Math.max(0,num(b.staff));
-  var cap=Math.min(capMax,(1+staff)/Math.max(1,need));
+  var hr=hrOf(b), roles=hr.roles;
+  var staffEff=hrStaffEff(roles);
+  var cap=Math.min(capMax,(1+staffEff)/Math.max(1,need));
   var ex=(b.execs||{});
   var exMult=(ex.cmo?1.18:1)*(ex.manager?1.12:1);
   var rndLv=clamp(num(b.rnd,0),0,RND_MAX);
@@ -2603,7 +2716,22 @@ function bizPnL(b,actual){
   var revMod=(num(b.revUntil,0)>S.day)?num(b.revMod,1):1;
   var cogsAdd=(num(b.cogsUntil,0)>S.day)?num(b.cogsMod,0):0;
   var varf=actual?rnd(-0.2,0.2):0;
+  /* v1.8 — 지점 스케일(10호점마다 지역 본부 보너스) · 직원 HR(역할 숙련·교육·연봉·복지·팀장·충성) */
+  var hubTier=branchHubTier(n), hubMult=branchHubBonusMul(n);
+  var hasStaff=num(eco.staffWage)>0&&staff>0;
+  var tier=hrWageDef(hr.wage);
+  var skillAvg=hasStaff?hrSkillAvg(roles):45;
+  var skillMult=hasStaff?(1+(skillAvg-45)*0.004):1;
+  var trainWork=hasStaff?num(hr.train.work,0):0;
+  var trainMult=hasStaff?(1+0.02*trainWork):1;
+  var tierGross=hasStaff?num(tier.gross,0):0;
+  var welGross=hasStaff?hrWelfareGross(hr):0;
+  var leadActive=!!(hasStaff&&hr.leadActive&&roles.lead>0);
+  var leadMult=leadActive?(1+0.03+0.005*num(hr.train.lead,0)):1;
+  var loyalty=clamp(num(hr.loyalty,50),0,100);
+  var loyaltyMult=hasStaff?(0.94+0.12*(loyalty/100)):1;
   var gross=num(eco.margin)*branchRevMult(n)*cap*season*market*(1+varf)*hp*rating*exMult*rndMult*promo*revMod*moraleMult;
+  gross*=hubMult*skillMult*trainMult*(1+tierGross)*(1+welGross)*leadMult*loyaltyMult;
   /* v1.7 — 본사 마케팅팀(매출)·R&D센터(마진) 효과 */
   if(typeof v17Fx==='function'){ var _fx=v17Fx(); gross*=(1+clamp(num(_fx.mktRev),0,1.5))*(1+clamp(num(_fx.rndMargin),0,0.5)); }
   var cogsBase=bizCogs(eco);
@@ -2615,10 +2743,21 @@ function bizPnL(b,actual){
   var rent=num(eco.rent)*branchRentMult(n);
   var util=num(eco.util)*branchUtilMult(n);
   var _hr=(typeof v17Fx==='function')?clamp(num(v17Fx().hrWage),-0.4,0):0;
-  var pay=staff*num(eco.staffWage)*Math.max(0.55,(1+num(b.wageMod,0)+_hr))*1.14;
-  var retire=pay/12;
+  var roleWage=hrRoleWageSum(roles,eco);
+  var basePay=hasStaff?roleWage*num(tier.mult,1)*Math.max(0.55,(1+num(b.wageMod,0)+_hr))*1.14:0;
+  var welfareCost=0;
+  if(hasStaff){
+    for(var wi=0;wi<HR_WELFARE.length;wi++){
+      var w=HR_WELFARE[wi]; if(!hr.welfare[w.id]) continue;
+      if(num(w.costPer)) welfareCost+=num(w.costPer)*staff;
+      if(num(w.costPct)) welfareCost+=gross*num(w.costPct);
+    }
+  }
+  var leaderPay=leadActive?num(eco.staffWage)*0.15:0;
+  var payRaw=basePay+welfareCost+leaderPay;
+  var retire=basePay/12;
   var execPay=execPayroll(b);
-  var pretax=gross-fee-rent-util-pay-retire-execPay;
+  var pretax=gross-fee-rent-util-payRaw-retire-execPay;
   var tax=Math.max(0,pretax)*bizTaxRate(b);
   var net=pretax-tax;
   /* v1.6 — 커리어·야망형 배우자: 내 사업 순익 +8% */
@@ -2626,13 +2765,16 @@ function bizPnL(b,actual){
     var synB=v16SpouseSynergy();
     if(synB&&num(synB.bizMult,1)!==1) net=net*num(synB.bizMult,1);
   }
-  return {eco:eco, n:n, staff:staff, need:need, cap:cap, capMax:capMax,
+  return {eco:eco, n:n, staff:staff, staffEff:staffEff, need:need, cap:cap, capMax:capMax,
     season:season, market:market, rating:clamp(num(b.rating,4.3),2,5), hp:clamp(num(b.hp,100),40,100),
     exMult:exMult, rndMult:rndMult, promo:promo, rnd:rndLv, byBranch:branchRevMult(n),
+    hubTier:hubTier, hubMult:hubMult, roles:roles, loyalty:loyalty, loyaltyMult:loyaltyMult,
+    skillAvg:skillAvg, skillMult:skillMult, trainMult:trainMult, tier:tier.id, tierMult:num(tier.mult,1),
+    leadActive:leadActive, leadMult:leadMult, welfareCost:Math.round(welfareCost), leaderPay:Math.round(leaderPay),
     morale:morale, moraleMult:moraleMult, revMod:revMod, cogsAdd:cogsAdd, cogsRate:cogsRate,
     revenue:Math.round(revenue), cogs:Math.round(cogs), gross:Math.round(gross),
     fee:Math.round(fee), rent:Math.round(rent), util:Math.round(util),
-    pay:Math.round(pay), retire:Math.round(retire), execPay:Math.round(execPay),
+    pay:Math.round(payRaw), retire:Math.round(retire), execPay:Math.round(execPay),
     pretax:Math.round(pretax), tax:Math.round(tax), net:Math.round(net),
     taxRate:bizTaxRate(b), taxMode:taxModeDef(b)};
 }
@@ -2641,6 +2783,8 @@ function bizProfit(b,actual){ var p=bizPnL(b,actual); return p?p.net:0; }
 function bizPnLPatch(b,patch){
   var o={};
   for(var k in b) o[k]=b[k];
+  if(b.hr&&typeof b.hr==='object') o.hr=JSON.parse(JSON.stringify(b.hr));       /* HR 미리보기는 원본을 건드리지 않는다 */
+  if(b.execs&&typeof b.execs==='object') o.execs=JSON.parse(JSON.stringify(b.execs));
   for(var k2 in (patch||{})) o[k2]=patch[k2];
   return bizPnL(o,false);
 }
@@ -2789,6 +2933,20 @@ function startOfDay(){
     var c=certDef(S.flags.certTrain.id);
     if(c&&S.spec.cert.indexOf(c.id)<0){ S.spec.cert.push(c.id); news('자격증 취득: '+c.name+' (스펙 +'+c.spec+')','good'); }
     S.flags.certTrain=null;
+  }
+  /* v1.8 — 학벌 업그레이드(대학원·MBA·최고위 과정) 수료 */
+  if(S.flags.eduCourse&&S.day>=S.flags.eduCourse.end){
+    var eup=(typeof eduUpgradeDef==='function')?eduUpgradeDef(S.flags.eduCourse.id):null;
+    if(eup){
+      S.edu=S.edu||{tier:0,univ:'고졸'};
+      var et0=clamp(num(S.edu.tier,0),0,5);
+      if(et0<eup.target) S.edu.tier=eup.target;
+      S.edu.univ=eup.univ;
+      S.edu.hist=S.edu.hist||[]; S.edu.hist.push(eup.id);
+      if(eup.id==='mba'||eup.id==='amp') S.spec.network=clamp(num(S.spec.network)+3,0,999);
+      news('🎓 '+eup.name+' 수료 — 학벌 스펙 상승! 내 스펙 '+specScore()+'점','good');
+    }
+    S.flags.eduCourse=null;
   }
   for(var i=S.deposits.length-1;i>=0;i--){
     var d=S.deposits[i];
@@ -3287,9 +3445,11 @@ ACT.openBiz=function(el){
   if(loan>0&&num(S.cash)-(need-loan)<0) return toast('자금 부족 ('+wonShort(need-loan-num(S.cash))+' 더 필요)','bad');
   if(loan>0) S.loans.push({id:uid('l'),kind:'biz',name:bt.name+' 사업자대출',bal:loan,rate:6.8,months:60,day:S.day});
   S.cash-=need-loan;
-  S.biz.push({id:uid('b'),type:id,name:bt.name,day:S.day,staff:bizStartStaff(bt),hp:100,
+  var nbiz={id:uid('b'),type:id,name:bt.name,day:S.day,staff:bizStartStaff(bt),hp:100,
     rating:4.3,boost:0,upgrades:0,sold:false,
-    branches:1,execs:{},rnd:0,taxMode:'honest',ipo:null});
+    branches:1,execs:{},rnd:0,taxMode:'honest',ipo:null,morale:65};
+  if(typeof hrSync==='function') hrSync(nbiz);      /* v1.8 — 직원 HR 기본값(신입 구성·표준 처우) */
+  S.biz.push(nbiz);
   var old=S.job; if(old){ S.jobHist.push({name:old.name,tier:old.tier,net:old.net,from:old.start,to:S.day}); S.job=null; }
   news(bt.name+' 개업 — 총 투자 '+short(need)+'원','good');
   if(bt.prof) news(bt.id==='clinic'?'의료사고 배상 리스크가 매달 따라붙습니다':'수임 사고 배상·과태료 리스크가 매달 따라붙습니다','warn');
@@ -4696,18 +4856,21 @@ function findPage(){
       '<div class="d">스펙 +'+c.spec+' · 응시료 '+wonShort(c.cost)+' · '+c.days+'일</div></div>'+
       '<div class="r">'+(has?'<span class="mini">완료</span>':'<button class="btn sm" data-act="study" data-kind="cert" data-id="'+c.id+'">도전</button>')+'</div></div>';
   });
-  return card('구직','하루 1회 · 2 AP',h,'🔎')+card('스펙·자격증','어학 · 시험',sp,'📚')+card('스펙 구성','100점 만점',specBreakdownHtml(),'📊');
+  return card('구직','하루 1회 · 2 AP',h,'🔎')+card('스펙·자격증','어학 · 시험',sp,'📚')+
+    card('학벌·경력 업그레이드','대학원 · MBA · 최고위 과정',eduUpgradeHtml(),'🏫')+
+    card('스펙 구성','100점 만점',specBreakdownHtml(),'📊');
 }
 function specBreakdownHtml(){
   var p=specParts(), h='';
   h+=row('학벌 ('+esc(S.edu.univ)+')',Math.round(p.edu)+' / '+p.eduMax);
   h+=row('어학 ('+num(S.spec.lang).toFixed(1)+'/5.0)',Math.round(p.lang)+' / '+p.langMax);
   h+=row('자격증 ('+(S.spec.cert||[]).length+'종)',Math.round(p.cert)+' / '+p.certMax+(p.certRaw>p.certMax?' · 한도':'') );
-  h+=row('경력 ('+p.yrs.toFixed(1)+'년)',Math.round(p.career)+' / '+p.careerMax);
-  h+=row('업무 성과 ('+Math.round(Math.max(num(S.spec.perf),S.job?num(S.job.perf):0))+'/100)',Math.round(p.perf)+' / '+p.perfMax);
+  h+=row('경력 ('+p.yrs.toFixed(1)+'년'+(p.bizYrs>0?' · 사업 '+p.bizYrs+'년 포함':'')+')',Math.round(p.career)+' / '+p.careerMax);
+  h+=row('성과 ('+Math.round(Math.max(num(S.spec.perf),S.job?num(S.job.perf):0,p.bizPerf))+'/100'+(p.bizPerf>0?' · 사업 성과 '+p.bizPerf:'')+')',Math.round(p.perf)+' / '+p.perfMax);
   h+=row('인맥 · 인지도',Math.round(num(S.spec.network))+' · '+Math.round(num(S.spec.rep))+' <small>정치 요건</small>');
   h+='<div class="prog" style="margin-top:8px"><i style="width:'+p.total+'%"></i></div>';
   h+='<div class="mini">합계 '+p.total+' / 100 · 전문직 개업 기준 80</div>';
+  h+='<button class="btn full" data-act="sheetSpecGuide" style="margin-top:8px">🧭 '+(p.total<80?p.total+'점? ':'')+'→ 대학원/MBA·입대·취업으로 올리는 법</button>';
   return h;
 }
 function bizPage(){
@@ -5195,7 +5358,8 @@ function savePage(){
   h+='<button class="btn full" data-act="sheetNew" style="margin-top:6px">새 인생 시작 (가챠)</button>';
   h+='<button class="btn danger full" data-act="sheetReset" style="margin-top:6px">전체 초기화</button>';
   h+='<div class="divider"></div>';
-  h+='<div class="note good"><span class="ic">🆕</span><div><b>v1.7 REAL</b> — 🏢 본사 HQ(사옥 4단계·8대 부서·인재 스카우트·연례 임금 협상·비서실 브리핑) · 👑 킹메이커 · ⚖️ 임시 주주총회·소송·가압류 · 🛡️ 경호·보안 · 🔨 럭셔리 경매 · 🛥️ 요트·전용기·해외 법인 · 🏆 컬렉션 도감·칭호를 추가했습니다.</div></div>'+
+  h+='<div class="note good"><span class="ic">🆕</span><div><b>v1.8 REAL</b> — 💰 사업체 매각(양도: 시설 잔존가+권리금×품질×12개월−수수료 5%·IPO 상장폐지·가업 양도) · 🏪 지점 100호점 확장(+1/+5/+10호점 대량 확장·−1호점 축소·10호점마다 지역 본부 보너스 매출 +3%) · 👥 직원 관리(알바/신입/경력직/팀장급·교육 4종·복지 4종·연봉 3단계·성과급·팀장 지정·사기/충성/이직) · 🎓 학벌 업그레이드(학점은행제·대학원·MBA·최고위 과정)와 사업 경력·성과의 스펙 반영으로 79점 정체 해소!</div></div>'+
+    '<div class="note" style="margin-top:8px"><span class="ic">🆕</span><div><b>v1.7 REAL</b> — 🏢 본사 HQ(사옥 4단계·8대 부서·인재 스카우트·연례 임금 협상·비서실 브리핑) · 👑 킹메이커 · ⚖️ 임시 주주총회·소송·가압류 · 🛡️ 경호·보안 · 🔨 럭셔리 경매 · 🛥️ 요트·전용기·해외 법인 · 🏆 컬렉션 도감·칭호를 추가했습니다.</div></div>'+
     '<div class="note" style="margin-top:8px"><span class="ic">🆕</span><div><b>v1.6 REAL</b> — 💘 소개팅 20인 풀(외모·재력·스펙·진심·육각형 선호 카테고리 필터 + 오늘의 후보 5명·새 인연 주선) · 🎭 성향 5종(취향 데이트·성향 톡·결혼 패시브 시너지) · 👗 연인·배우자 옷 선물 & 실제 착장 반영을 추가했습니다.</div></div>';
   h+='<div class="mini" style="margin-top:10px">버전 '+APP_VER+' · 세이브 v'+SAVE_VERSION+' · localStorage(rlt_)</div>';
   return card('저장','슬롯 3개 + 자동',h,'💾');
@@ -6217,6 +6381,7 @@ function famBizValue(){
 function famBizProfit(){ return S.famBiz?Math.round(bizProfit(S.famBiz)):0; }
 function famBizGate(){
   if(S.famBiz) return {ok:false, why:'이미 가업을 승계했습니다', done:true};
+  if(S.flags&&S.flags.famSold) return {ok:false, why:'가업을 이미 양도했습니다', none:true};
   var def=familyBizDef(S.parentWealth);
   if(!def) return {ok:false, why:'물려받을 가업이 없습니다 — 자수성가로 일구세요', none:true};
   var age=ageOf(S.day), sp=specScore(), miss=[];
@@ -6268,7 +6433,8 @@ ACT.inheritFamilyBiz=function(){
   S.famBiz={id:def.id,name:def.name,icon:def.icon,value:value,profit:profit,
     day:S.day,age:ageOf(S.day),tax:tax,rate:rate,paid:paid,loan:loan,
     econ:famEcon(def.id,profit), staff:Math.max(0,num((FAM_ECON[def.id]||{}).needStaff,2)-1),
-    hp:100, rating:4.3, branches:1, execs:{}, rnd:0, taxMode:'honest', baseProfit:profit};
+    hp:100, rating:4.3, branches:1, execs:{}, rnd:0, taxMode:'honest', baseProfit:profit, morale:70};
+  if(typeof hrSync==='function') hrSync(S.famBiz);
   news(def.name+' 승계 — 상속세 '+short(tax)+'원 정산 (평가액 '+short(value)+')','good');
   if(loan>0) news('상속세 부족분 '+short(loan)+'원 — '+months+'개월 분납으로 전환','info');
   save(true); render();
@@ -6630,22 +6796,35 @@ function bizMonthlyTick(){
 function bizOpMonthly(b,isFam){
   var eco=bizEcon(b); if(!eco) return;
   var n=branchN(b), ex=b.execs||{};
-  /* 별점 — 점장이 있으면 방어, 지점이 늘면 관리 난이도 상승 */
+  var hr=(typeof hrSync==='function')?hrSync(b):null;      /* v1.8 — 직원 HR 상태 정리 */
+  var roles=hr?hr.roles:null, hasStaff=!!(hr&&num(eco.staffWage)>0&&num(b.staff)>0);
+  var hubT=branchHubTier(n);
+  /* 별점 — 점장·팀장·서비스 교육이 방어, 지점이 늘면 관리 난이도 상승(지역 본부가 완화) */
   var drift=(chance(0.5)?rnd(-0.15,0.15):0)+(num(b.hp)>90?0.03:-0.05);
-  if(ex.manager) drift+=0.06; else if(n>1) drift-=0.03*(n-1);
+  if(ex.manager) drift+=0.06; else if(n>1) drift-=Math.min(0.6,0.03*(n-1));
+  drift+=0.02*hubT;
+  if(hasStaff) drift+=0.02*num(hr.train.service,0);
+  if(hasStaff&&hr.leadActive&&num(roles.lead,0)>0) drift+=0.03;
   b.rating=clamp(num(b.rating,4.3)+drift,2,5);
-  /* 매장 상태 — 규모가 커질수록 관리 난이도 상승, 점장은 자동 관리(감소 55%) */
-  var hpLoss=2+0.35*Math.pow(num(b.staff),0.8)+0.9*(n-1);
+  /* 매장 상태 — 규모가 커질수록 관리 난이도 상승, 점장·팀장·안전교육·연차가 완화 */
+  var hpLoss=2+0.35*Math.pow(num(b.staff),0.8)+0.9*(n-1)/(1+0.5*hubT);
   if(ex.manager) hpLoss*=0.45;
+  if(hasStaff&&hr.leadActive&&num(roles.lead,0)>0) hpLoss*=0.85;
+  if(hasStaff) hpLoss*=(1-0.05*num(hr.train.safety,0));
+  if(hasStaff&&hr.welfare.leave) hpLoss*=0.88;
   b.hp=clamp(num(b.hp,100)-hpLoss+(b.upgrades?1:0),40,100);
-  if(chance(Math.min(0.5,0.08*n)*(ex.manager?0.6:1))){
+  var accP=Math.min(0.5,0.08*n)*(ex.manager?0.6:1);
+  if(hasStaff){ accP*=(1-0.06*num(hr.train.safety,0)); if(hr.welfare.health) accP*=0.5; }
+  if(chance(accP)){
     b.hp=clamp(num(b.hp)-6,40,100);
     news(b.name+' ('+n+'호점): 알바생 무단결근 — 매출 타격','bad');
   }
-  if(chance(0.06)){
+  var cmpP=0.06*(hasStaff?(1-0.1*num(hr.train.service,0)):1);
+  if(chance(cmpP)){
     b.rating=clamp(num(b.rating)-0.2,2,5);
     news(b.name+': 진상 손님 컴플레인, 리뷰 별점 하락','warn');
   }
+  if(hasStaff) hrMonthly(b,eco);
   /* 마케팅팀장 — 매달 자동 홍보 */
   b.boost=ex.cmo?1:0;
   /* 전문직 사고 리스크 (CFO 있으면 50%) */
@@ -6697,13 +6876,14 @@ function pnlHtml(p,b){
   if(p.fee>0) h+=psRow('플랫폼·본사 수수료 ('+Math.round(num(p.eco.fee)*100)+'%)','-'+comma(p.fee),'ded');
   h+=psRow('임대료 ('+(p.n>1?p.n+'개점':'1개점')+')','-'+comma(p.rent),'ded');
   h+=psRow('공과금·운영비','-'+comma(p.util),'ded');
-  if(num(p.eco.staffWage)>0) h+=psRow('직원 인건비 ('+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명)','-'+comma(p.pay),'ded');
+  if(num(p.eco.staffWage)>0) h+=psRow('직원 인건비 ('+p.staff+'명 · 필요 '+Math.ceil(p.need)+'명'+(p.welfareCost>0||p.leaderPay>0?' · 복지·수당 포함':'')+')','-'+comma(p.pay),'ded');
   else h+=psRow('직원 인건비 (무인 운영)','0','ded');
   if(p.retire>0) h+=psRow('퇴직급여 충당','-'+comma(p.retire),'ded');
   if(p.execPay>0) h+=psRow('임원 연봉 ('+execList(b).length+'명)','-'+comma(p.execPay),'ded');
   h+=psRow('세금 ('+p.taxMode.name+' · 월할 '+Math.round(p.taxRate*1000)/10+'%)','-'+comma(p.tax),'ded');
   h+='<div class="ps-row total"><span>월 순익</span><b style="color:'+(p.net>=0?'var(--pos)':'var(--neg)')+'">'+(p.net>=0?'+':'')+comma(p.net)+'</b></div>';
   h+='</div>';
+  if(p.welfareCost>0||p.leaderPay>0) h+='<div class="mini" style="margin-top:4px">인건비 내역 — 복지·인센티브 '+comma(p.welfareCost||0)+'원'+(p.leaderPay>0?' · 팀장 수당 '+comma(p.leaderPay)+'원':'')+' (인건비에 포함)</div>';
   var eff=[];
   eff.push('별점 '+p.rating.toFixed(1)+' (×'+(p.rating/4.3).toFixed(2)+')');
   eff.push('상태 '+Math.round(p.hp)+'%');
@@ -6712,6 +6892,12 @@ function pnlHtml(p,b){
   if(p.exMult!==1) eff.push('임원 ×'+p.exMult.toFixed(2));
   if(p.rndMult!==1) eff.push('R&D ×'+p.rndMult.toFixed(2));
   if(p.promo!==1) eff.push('홍보 ×1.12');
+  if(p.hubTier) eff.push('지역본부 ×'+p.hubMult.toFixed(2));
+  if(p.skillMult!==1) eff.push('숙련 ×'+p.skillMult.toFixed(2));
+  if(p.trainMult!==1) eff.push('교육 ×'+p.trainMult.toFixed(2));
+  if(p.tier!=='standard') eff.push('연봉 '+p.tier+' ×'+p.tierMult.toFixed(2));
+  if(p.leadActive) eff.push('팀장 ×'+p.leadMult.toFixed(2));
+  if(p.loyaltyMult!==1) eff.push('충성 ×'+p.loyaltyMult.toFixed(2));
   h+='<div class="mini" style="margin-top:6px">매출 계수 — '+eff.join(' · ')+'</div>';
   return h;
 }
@@ -6800,14 +6986,27 @@ function bizActionItems(b,p){
       h+=opRow('✂️ 직원 정리','퇴직금 '+short(Math.round(num(eco.staffWage)*2))+' → 월 순익 '+signedWon(pf.net-p.net),'fire',bid,'정리');
     }
   }
-  /* 지점 */
+  /* 지점 (v1.8 — 100호점 · 대량 확장 · 부분 축소) */
+  h+='<div class="inv-h">🏪 지점 확장 <span>'+p.n+' / '+BRANCH_MAX+'호점'+(p.hubTier?' · 지역 본부 '+p.hubTier+'단계 (매출 +'+Math.round(BRANCH_HUB_BONUS*p.hubTier*100)+'%)':'')+'</span></div>';
+  if(p.hubTier) h+=infoRow('지역 본부·물류·가맹 보너스','매출 ×'+p.hubMult.toFixed(2)+' ('+p.hubTier+'단계)','pos');
+  var nextHub=branchNextHub(p.n);
+  if(nextHub) h+='<div class="mini" style="margin-bottom:4px">'+nextHub+'호점 달성 시 지역 본부 '+branchHubTier(nextHub)+'단계 — 매출 +'+Math.round(BRANCH_HUB_BONUS*branchHubTier(nextHub)*100)+'% 보너스</div>';
   if(p.n<BRANCH_MAX){
-    var nb=p.n+1, bcost=bizBranchCost(eco,nb);
-    var needS=Math.ceil(num(eco.needStaff)*branchNeedMult(nb));
-    var pbr=bizPnLPatch(b,{branches:nb,staff:Math.max(p.staff,needS)});
-    h+=opRow('🏪 '+(nb)+'호점 확장',short(bcost)+' 투자 · 매출 '+deltaTxt(p.gross,pbr.gross)+' · 직원 '+needS+'명까지 채우면 월 순익 '+signedWon(pbr.net-p.net),'branchExpand',bid,cash>=bcost?'확장':'자금 부족');
+    var bsteps=[1,5,10];
+    for(var bs=0;bs<bsteps.length;bs++){
+      var bk=bsteps[bs], target=Math.min(BRANCH_MAX,p.n+bk), add=target-p.n;
+      if(add<=0) continue;
+      var bcost=branchBulkCost(eco,p.n,add);
+      var needS=Math.ceil(num(eco.needStaff)*branchNeedMult(target));
+      var pbr=bizPnLPatch(b,{branches:target,staff:Math.max(p.staff,needS)});
+      h+=opRow('🏪 +'+add+'호점 확장 ('+target+'호점)',short(bcost)+' 투자 · 직원 '+needS+'명 충원 시 매출 '+deltaTxt(p.gross,pbr.gross)+' · 월 순익 '+signedWon(pbr.net-p.net)+' (→ '+signedWon(pbr.net)+')','branchExpand',bid,cash>=bcost?'확장':'자금 부족',' data-n="'+add+'"');
+    }
   } else {
-    h+='<div class="item"><div class="body"><div class="t">🏪 지점</div><div class="d">10호점 — 최대 확장 완료</div></div><div class="r"><span class="tag gold">MAX</span></div></div>';
+    h+='<div class="item"><div class="body"><div class="t">🏪 지점</div><div class="d">'+BRANCH_MAX+'호점 — 최대 확장 완료 (전국 네트워크)</div></div><div class="r"><span class="tag gold">MAX</span></div></div>';
+  }
+  if(p.n>1){
+    var sref=branchShrinkRefund(eco,p.n);
+    h+=opRow('🏪 −1호점 축소 ('+(p.n-1)+'호점)','마지막 '+p.n+'호점 정리 · 투자금 60% 회수 +'+short(sref)+' · 임대·인력 부담 감소 (직원은 유지)','branchShrink',bid,'축소');
   }
   /* 임원 */
   h+='<div class="inv-h">👔 임원 영입 <span>자동 운영·절세·리스크</span></div>';
@@ -6927,6 +7126,12 @@ function openOpSheet(b,isFam){
      '<div class="stat"><div class="k">별점</div><div class="v" style="color:'+(p.rating<4.0?'var(--neg)':'')+'">'+p.rating.toFixed(1)+'</div></div>'+
      '<div class="stat"><div class="k">매장 상태</div><div class="v" style="color:'+(p.hp<75?'var(--neg)':'')+'">'+Math.round(p.hp)+'%</div></div>'+
      '</div>';
+  h+='<div class="btn-row" style="margin-top:8px">'+
+     '<button class="btn sm pri" data-act="sheetHR" data-bid="'+opBidOf(b)+'">👥 직원 관리</button>'+
+     '<button class="btn sm gold" data-act="sheetSellBiz" data-bid="'+opBidOf(b)+'">💰 매각</button>'+
+     (!isFam?'<button class="btn sm danger" data-act="sheetCloseBiz" data-bid="'+b.id+'">폐업</button>':'')+
+     '</div>';
+  if(num(eco.staffWage)>0) h+='<div class="mini" style="margin-top:6px">직원 '+p.staff+'명 ('+hrRoleSummaryTxt(p.roles)+') · 사기 '+Math.round(p.morale)+' · 충성 '+Math.round(p.loyalty)+' · 숙련 '+Math.round(p.skillAvg)+' · 이직 위험 '+(Math.round(hrTurnoverRisk(b,eco)*1000)/10)+'%</div>';
   h+=pnlHtml(p,b);
   h+=costMixHtml(p);
   h+='<div class="inv-h">📋 현안 결재 <span>3지 선택 · 선택에 따라 요동</span></div>'+bizIssueSection(b);
@@ -6937,9 +7142,12 @@ function openOpSheet(b,isFam){
     h+='<div class="divider"></div>'+ipoSection(b,p);
     h+='<div class="divider"></div>'+infoRow('사업 위험도',riskLabel(eco.risk))+
        '<div class="btn-row" style="margin-top:8px"><button class="btn sm" data-act="runBiz">사업장 운영 (1 AP)</button>'+
+       '<button class="btn sm gold" data-act="sheetSellBiz" data-bid="'+b.id+'">💰 매각</button>'+
        '<button class="btn sm danger" data-act="sheetCloseBiz" data-bid="'+b.id+'">폐업</button></div>';
   } else {
-    h+='<div class="divider"></div><div class="mini">가업은 자동 운영 — 직접 운영(사업장 운영)으로 상태를 올릴 수 있습니다.</div>';
+    h+='<div class="divider"></div><div class="mini">가업은 자동 운영 — 직접 운영(사업장 운영)으로 상태를 올릴 수 있습니다.</div>'+
+       '<div class="btn-row" style="margin-top:8px"><button class="btn sm pri" data-act="sheetHR" data-bid="fam">👥 직원 관리</button>'+
+       '<button class="btn sm gold" data-act="sheetSellBiz" data-bid="fam">💰 매각</button></div>';
   }
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
   openSheet(h);
@@ -6951,15 +7159,31 @@ ACT.sheetFamBiz=function(){ if(!S.famBiz) return toast('승계한 가업이 없�
 ACT.branchExpand=function(el){
   var b=findOp(el.getAttribute('data-bid')); if(!b) return;
   var eco=bizEcon(b), p=bizPnL(b,false); if(!eco||!p) return;
-  var nb=p.n+1;
-  if(nb>BRANCH_MAX) return toast('10호점이 최대입니다','info');
-  var cost=bizBranchCost(eco,nb);
-  if(num(S.cash)<cost) return toast(nb+'호점 투자금 '+wonShort(cost)+' 부족','bad');
+  var want=Math.max(1,Math.floor(num(el.getAttribute('data-n'),1)));
+  var target=Math.min(BRANCH_MAX,p.n+want), add=target-p.n;
+  if(add<=0) return toast(BRANCH_MAX+'호점이 최대입니다','info');
+  var cost=branchBulkCost(eco,p.n,add);
+  if(num(S.cash)<cost) return toast((p.n+1)+'호점 투자금 '+wonShort(cost)+' 부족','bad');
+  var before=branchHubTier(p.n);
   S.cash-=cost;
-  b.branches=nb;
-  var needS=Math.ceil(num(eco.needStaff)*branchNeedMult(nb));
-  news(plainName(b)+' '+nb+'호점 오픈 — 투자 '+short(cost)+'원 (필요 인력 '+needS+'명)','good');
-  if(num(b.staff)<needS) news(nb+'호점 인력 부족 — 직원 채용이 필요합니다','warn');
+  b.branches=target;
+  var needS=Math.ceil(num(eco.needStaff)*branchNeedMult(target));
+  news(plainName(b)+' '+target+'호점 오픈 — 투자 '+short(cost)+'원'+(add>1?' ('+add+'개점 일괄)':'')+' · 필요 인력 '+needS+'명','good');
+  if(num(b.staff)<needS) news(target+'호점 인력 부족 — 직원 채용이 필요합니다','warn');
+  var after=branchHubTier(target);
+  if(after>before) news('🎉 '+plainName(b)+' '+target+'호점 달성 — 지역 본부·물류·가맹 '+after+'단계 (매출 +'+Math.round(BRANCH_HUB_BONUS*after*100)+'%)','good');
+  save(true); reopenOp(b);
+};
+ACT.branchShrink=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b), p=bizPnL(b,false); if(!eco||!p) return;
+  if(p.n<=1) return toast('1호점은 축소할 수 없습니다','info');
+  var refund=branchShrinkRefund(eco,p.n), before=branchHubTier(p.n);
+  b.branches=p.n-1;
+  S.cash+=refund;
+  news(plainName(b)+' '+p.n+'호점 축소 — 부분 매각 회수 +'+short(refund)+'원 ('+(p.n-1)+'호점)','info');
+  var after=branchHubTier(p.n-1);
+  if(after<before) news(plainName(b)+': 지역 본부 '+before+'단계 → '+after+'단계 (매출 보너스 감소)','warn');
   save(true); reopenOp(b);
 };
 ACT.hireExec=function(el){
@@ -7022,11 +7246,11 @@ ACT.runBiz=function(){
   var n=0;
   S.biz.forEach(function(bb){
     if(bb.sold) return;
-    bb.hp=clamp(num(bb.hp)+9,0,100);
+    bb.hp=clamp(num(bb.hp)+(9+Math.round(1.2*branchHubTier(branchN(bb)))),0,100);
     bb.rating=clamp(num(bb.rating,4.3)+0.06,2,5);
     n++;
   });
-  if(S.famBiz){ S.famBiz.hp=clamp(num(S.famBiz.hp)+7,0,100); S.famBiz.rating=clamp(num(S.famBiz.rating,4.3)+0.04,2,5); }
+  if(S.famBiz){ S.famBiz.hp=clamp(num(S.famBiz.hp)+(7+Math.round(1.2*branchHubTier(branchN(S.famBiz)))),0,100); S.famBiz.rating=clamp(num(S.famBiz.rating,4.3)+0.04,2,5); }
   addFat(10); S.health.mental=clamp(S.health.mental-2,0,100);
   if(chance(0.15)){ S.cash+=rint(200000,900000); news('현장 판매 호조 — 추가 매출','good'); }
   news('사업장 '+n+'곳 직접 운영 (매장 상태 회복)','info');
@@ -7045,12 +7269,14 @@ function bizPage(){
       h+='<div class="item"><div class="body"><div class="t">'+p.eco.icon+' '+esc(b.name)+
         '<span class="tag '+(p.net>0?'em':'red')+'">'+(p.net>0?'흑자':'적자')+'</span>'+
         (b.ipo?'<span class="tag blue">상장</span>':'')+(b.issue?'<span class="tag gold">📋 현안</span>':'')+'</div>'+
-        '<div class="d">'+(p.n>1?p.n+'호점 · ':'')+'직원 '+b.staff+'명 · 별점 '+num(b.rating,4.3).toFixed(1)+' · R&D Lv.'+p.rnd+(hires?' · 임원 '+hires+'명':'')+' · 사기 '+Math.round(num(b.morale,60))+'</div>'+
+        '<div class="d">'+(p.n>1?p.n+'호점'+(p.hubTier?'·지역본부 '+p.hubTier+'단계':'')+' · ':'')+'직원 '+b.staff+'명 · 별점 '+num(b.rating,4.3).toFixed(1)+' · R&D Lv.'+p.rnd+(hires?' · 임원 '+hires+'명':'')+' · 사기 '+Math.round(num(b.morale,60))+' · 충성 '+Math.round(p.loyalty)+'</div>'+
         '<div class="d"><b class="'+(p.net>=0?'pos':'neg')+'">월 순익 '+signedWon(p.net)+'</b> · 기업가치 '+short(bizValuePer(b))+'</div></div>'+
         '<div class="r"><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">'+
         '<button class="btn xs" data-act="sheetBiz" data-id="'+b.id+'">관리</button>'+
+        '<button class="btn xs" data-act="sheetHR" data-bid="'+b.id+'">👥 직원</button>'+
         (b.issue?'<button class="btn xs gold" data-act="sheetBiz" data-id="'+b.id+'">📋 결재</button>':'')+
-        ((!b.ipo&&p.net>0)?'<button class="btn xs" data-act="sheetIPO" data-bid="'+b.id+'">📈 상장</button>':'')+'</div></div></div>';
+        ((!b.ipo&&p.net>0)?'<button class="btn xs" data-act="sheetIPO" data-bid="'+b.id+'">📈 상장</button>':'')+
+        '<button class="btn xs gold" data-act="sheetSellBiz" data-bid="'+b.id+'">💰 매각</button></div></div></div>';
     });
     h+='<button class="btn pri full" data-act="runBiz" style="margin-top:8px">사업장 운영 (1 AP)</button>';
     h+='<div class="divider"></div>';
@@ -7060,7 +7286,9 @@ function bizPage(){
     h+='<div class="item on"><div class="body"><div class="t">'+S.famBiz.icon+' '+esc(S.famBiz.name)+' <span class="tag gold">가업</span>'+
       (num(S.famBiz.branches,1)>1?'<span class="tag">'+branchN(S.famBiz)+'호점</span>':'')+'</div>'+
       '<div class="d">평가액 '+short(famBizValue())+' · 월 순익 '+signedWon(fp?fp.net:S.famBiz.profit)+' · 자동 운영'+(S.famBiz.issue?' · 📋 현안':'')+'</div></div>'+
-      '<div class="r"><button class="btn xs" data-act="sheetFamBiz">관리</button></div></div>';
+      '<div class="r"><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">'+
+      '<button class="btn xs" data-act="sheetFamBiz">관리</button>'+
+      '<button class="btn xs gold" data-act="sheetSellBiz" data-bid="fam">💰 매각</button></div></div></div>';
     h+='<div class="divider"></div>';
   } else if(famBizGate().ok){
     h+='<div class="item"><div class="body"><div class="t">'+familyBizDef(S.parentWealth).icon+' 가업 승계 가능 <span class="tag gold">기회</span></div>'+
@@ -7304,6 +7532,7 @@ function applyBizEff(b, eff){
   if(num(eff.morale)){ b.morale=clamp(num(b.morale,60)+num(eff.morale),0,100);
     lines.push('직원 사기 '+(eff.morale>0?'+':'')+Math.round(num(eff.morale))); }
   if(num(eff.staff)){ b.staff=Math.max(0,num(b.staff)+num(eff.staff));
+    if(typeof hrSync==='function') hrSync(b);
     lines.push('직원 '+Math.round(num(eff.staff))+'명'); }
   if(num(eff.wage)){ b.wageMod=clamp(num(b.wageMod,0)+num(eff.wage),-0.30,0.60);
     lines.push('인건비 '+(eff.wage>0?'+':'-')+Math.round(Math.abs(num(eff.wage))*100)+'%'); }
@@ -11171,6 +11400,638 @@ function v17HomeStrip(){
 }
 ACT.v17OpenHQ=function(){ UI.tab='work'; UI.sub.work='hq'; UI.v17hq='main'; closeSheet(); render(); };
 ACT.v17OpenAuc=function(){ UI.tab='assets'; UI.sub.assets='lux'; UI.v17lux='auc'; closeSheet(); render(); };
+
+/* =========================================================================
+   v1.8 REAL — 💰 사업체 매각(양도) · 👥 직원 HR(교육·복지·연봉·성과급·팀장)
+                 · 🏪 지점 100호점 확장/축소
+   ========================================================================= */
+
+/* =========================================================================
+   👥 직원 HR — 상태·파생
+   ========================================================================= */
+function hrFix(b){
+  if(!b) return null;
+  var h=(b.hr&&typeof b.hr==='object')?b.hr:(b.hr={});
+  if(!HR_WAGES[h.wage]) h.wage='standard';
+  if(!h.welfare||typeof h.welfare!=='object') h.welfare={};
+  for(var i=0;i<HR_WELFARE.length;i++){ var w=HR_WELFARE[i]; h.welfare[w.id]=h.welfare[w.id]?1:0; }
+  if(!h.train||typeof h.train!=='object') h.train={};
+  for(var ti=0;ti<HR_TRAIN.length;ti++){ var t=HR_TRAIN[ti]; h.train[t.id]=clamp(Math.round(num(h.train[t.id],0)),0,t.max); }
+  if(!h.roles||typeof h.roles!=='object') h.roles={};
+  for(var ri=0;ri<HR_ROLE_KEYS.length;ri++){ var k=HR_ROLE_KEYS[ri]; h.roles[k]=Math.max(0,Math.floor(num(h.roles[k],0))); }
+  h.loyalty=clamp(num(h.loyalty,50),0,100);
+  h.leadActive=h.leadActive?1:0;
+  if(h.bonusDay===undefined||!isFinite(Number(h.bonusDay))) h.bonusDay=-99;
+  return h;
+}
+/* b.staff(단일 숫자)와 역할 구성을 맞춘다 — 비파괴(읽기 전용) */
+function hrRolesOf(b){
+  var h=(b&&b.hr&&typeof b.hr==='object')?b.hr:null;
+  var total=Math.max(0,Math.floor(num(b&&b.staff,0)));
+  var r={part:0,junior:0,senior:0,lead:0}, cnt=0;
+  if(h&&h.roles&&typeof h.roles==='object'){
+    for(var i=0;i<HR_ROLE_KEYS.length;i++){ var k=HR_ROLE_KEYS[i]; r[k]=Math.max(0,Math.floor(num(h.roles[k],0))); cnt+=r[k]; }
+  }
+  if(cnt<total){ r.junior+=total-cnt; }                 /* 새로 늘어난 인원은 신입으로 */
+  else if(cnt>total){
+    var ex=cnt-total, order=['part','junior','senior','lead'];   /* 줄어든 인원은 알바부터 정리 */
+    for(var j=0;j<order.length&&ex>0;j++){ var take=Math.min(r[order[j]],ex); r[order[j]]-=take; ex-=take; }
+  }
+  return r;
+}
+function hrSync(b){
+  var h=hrFix(b);
+  h.roles=hrRolesOf(b);
+  if(!h.roles.lead) h.leadActive=0;
+  return h;
+}
+function hrOf(b){
+  var h=(b&&b.hr&&typeof b.hr==='object')?b.hr:{};
+  var o={wage:HR_WAGES[h.wage]?h.wage:'standard', welfare:{}, train:{},
+    loyalty:clamp(num(h.loyalty,50),0,100), leadActive:h.leadActive?1:0,
+    bonusDay:num(h.bonusDay,-99), roles:hrRolesOf(b)};
+  for(var i=0;i<HR_WELFARE.length;i++){ var w=HR_WELFARE[i]; o.welfare[w.id]=(h.welfare&&h.welfare[w.id])?1:0; }
+  for(var j=0;j<HR_TRAIN.length;j++){ var t=HR_TRAIN[j]; o.train[t.id]=clamp(Math.round(num(h.train&&h.train[t.id],0)),0,t.max); }
+  return o;
+}
+function hrStaffEff(roles){
+  roles=roles||{};
+  return num(roles.part,0)*num(HR_ROLES.part.cap,0.7)+num(roles.junior,0)*1.0
+    +num(roles.senior,0)*num(HR_ROLES.senior.cap,1.25)+num(roles.lead,0)*num(HR_ROLES.lead.cap,1.4);
+}
+function hrRoleWageSum(roles,eco){
+  var wage=num(eco&&eco.staffWage,0); if(wage<=0) return 0;
+  roles=roles||{};
+  var m=num(roles.part,0)*HR_ROLES.part.wage+num(roles.junior,0)*HR_ROLES.junior.wage
+    +num(roles.senior,0)*HR_ROLES.senior.wage+num(roles.lead,0)*HR_ROLES.lead.wage;
+  return wage*m;
+}
+function hrSkillAvg(roles){
+  roles=roles||{};
+  var tot=0, s=0;
+  for(var i=0;i<HR_ROLE_KEYS.length;i++){ var k=HR_ROLE_KEYS[i], n=num(roles[k],0); tot+=n; s+=n*num(HR_ROLES[k].skill,45); }
+  return tot>0?s/tot:45;
+}
+function hrWelfareGross(hr){
+  var g=0;
+  for(var i=0;i<HR_WELFARE.length;i++){ var w=HR_WELFARE[i]; if(hr&&hr.welfare&&hr.welfare[w.id]) g+=num(w.gross,0); }
+  return g;
+}
+function hrRoleSummaryTxt(roles){
+  var a=[];
+  for(var i=HR_ROLE_KEYS.length-1;i>=0;i--){ var k=HR_ROLE_KEYS[i], n=num(roles&&roles[k],0); if(n>0) a.push(hrRoleDef(k).name+' '+n); }
+  return a.length?a.join('·'):'없음';
+}
+function hrLowestRole(roles){
+  var order=['part','junior','senior','lead'];
+  for(var i=0;i<order.length;i++) if(num(roles&&roles[order[i]],0)>0) return order[i];
+  return null;
+}
+function hrRemoveRole(b,role,n){
+  var h=hrFix(b), roles=h.roles; n=Math.max(1,Math.floor(num(n,1)));
+  var take=Math.min(num(roles&&roles[role],0),n);
+  if(take<=0) return 0;
+  roles[role]-=take; b.staff=Math.max(0,num(b.staff)-take);
+  h.roles=roles; if(!roles.lead) h.leadActive=0;
+  return take;
+}
+function hrWelfareMonthlyCost(b,eco,gross){
+  var h=hrOf(b), staff=Math.max(0,num(b.staff,0)); if(!staff||num(eco&&eco.staffWage,0)<=0) return 0;
+  var t=0;
+  for(var i=0;i<HR_WELFARE.length;i++){
+    var w=HR_WELFARE[i]; if(!h.welfare[w.id]) continue;
+    if(num(w.costPer)) t+=num(w.costPer)*staff;
+    if(num(w.costPct)) t+=num(gross)*num(w.costPct);
+  }
+  return Math.round(t);
+}
+function hrBasePayroll(b){
+  var eco=bizEcon(b); if(!eco) return 0;
+  return hrRoleWageSum(hrRolesOf(b),eco);
+}
+function hrTrainCost(eco,b,key,lv){
+  var d=hrTrainDef(key); if(!d) return 0;
+  var staff=Math.max(1,num(b&&b.staff,1)), wage=Math.max(1000000,num(eco&&eco.staffWage,0));
+  var base=wage*staff*num(d.base,0.3);
+  var cost=base*(1+0.4*(Math.max(1,lv)-1));
+  return Math.max(500000,Math.round(cost/100000)*100000);
+}
+function hrPromoCost(b){
+  var eco=bizEcon(b); if(!eco) return 0;
+  return Math.max(100000,Math.round(num(eco.staffWage)*0.3/100000)*100000);
+}
+function hrBonusCost(b,kind){
+  var base=hrBasePayroll(b);
+  var mult=(kind==='full')?1.0:0.5;
+  return Math.max(100000,Math.round(base*mult/100000)*100000);
+}
+function hrTurnoverRisk(b,eco){
+  var h=hrOf(b), staff=Math.max(0,num(b.staff,0));
+  if(num(eco&&eco.staffWage,0)<=0||staff<=0) return 0;
+  var tier=hrWageDef(h.wage), roles=h.roles;
+  var p=0.025+num(tier.turnover,0);
+  p+=0.020*(num(roles.part,0)/Math.max(1,staff));           /* 알바 비중 높으면 이탈 ↑ */
+  if(h.welfare.health) p-=0.008;
+  if(h.welfare.leave) p-=0.005;
+  if(h.welfare.incentive) p-=0.004;
+  if(h.leadActive&&num(roles.lead,0)>0) p-=0.004;
+  p-=0.003*num(h.train.safety,0);
+  var mor=clamp(num(b.morale,60),0,100);
+  if(mor<45) p+=(45-mor)*0.0015;
+  if(mor<25) p+=0.03;
+  if(h.loyalty<40) p+=(40-h.loyalty)*0.0015;
+  return clamp(p,0.002,0.4);
+}
+
+/* 월간 HR 변동 — 사기·충성·이직·태업 (bizOpMonthly 에서 호출) */
+function hrMonthly(b,eco){
+  if(num(eco&&eco.staffWage,0)<=0) return;
+  var h=hrSync(b), roles=h.roles, staff=Math.max(0,num(b.staff,0));
+  if(staff<=0){ h.loyalty=clamp(num(h.loyalty,50)+0.5,0,100); return; }
+  var tier=hrWageDef(h.wage), wm=0, wl=0;
+  for(var i=0;i<HR_WELFARE.length;i++){ var w=HR_WELFARE[i]; if(h.welfare[w.id]){ wm+=num(w.mood,0); wl+=num(w.loyal,0); } }
+  var leadOn=!!(h.leadActive&&roles.lead>0), leadTrain=num(h.train.lead,0);
+  var partShare=num(roles.part,0)/Math.max(1,staff);
+  var driftM=-0.6+num(tier.mood,0)+wm+(leadOn?0.8:0)+0.3*leadTrain-0.3*partShare;
+  var driftL=-0.4+num(tier.loyal,0)+wl+(leadOn?0.6:0)+0.2*leadTrain-0.2*partShare;
+  b.morale=clamp(num(b.morale,60)+driftM,0,100);
+  h.loyalty=clamp(num(h.loyalty,50)+driftL,0,100);
+  if(num(b.morale,60)<30&&chance(0.35)) news(plainName(b)+': 직원 사기 저하 ('+Math.round(b.morale)+') — 처우·복지 개선이 필요합니다','warn');
+  if(h.loyalty<30&&chance(0.3)) news(plainName(b)+': 핵심 직원 불만 — 이직 위험이 높습니다','warn');
+  var risk=hrTurnoverRisk(b,eco);
+  if(chance(risk)){
+    var rk=hrLowestRole(roles);
+    if(rk){
+      hrRemoveRole(b,rk,1);
+      b.morale=clamp(num(b.morale,60)-3,0,100);
+      h.loyalty=clamp(num(h.loyalty,50)-2,0,100);
+      news(plainName(b)+': '+hrRoleDef(rk).name+' 1명 퇴사 — 처우·사기 관리가 필요합니다','bad');
+    }
+  }
+  if(num(b.morale,60)<30&&chance(0.4)){
+    b.revMod=Math.min(num(b.revMod,1),0.92); b.revUntil=Math.max(num(b.revUntil,0),S.day+20);
+    news(plainName(b)+': 직원 태업 — 20일간 매출 −8%','warn');
+  }
+}
+
+/* =========================================================================
+   💰 사업체 매각(양도)
+   ========================================================================= */
+function bizSaleQuote(b){
+  var eco=bizEcon(b); if(!eco||b.sold) return null;
+  var p=bizPnL(b,false); if(!p) return null;
+  var n=branchN(b), rnd=clamp(num(b.rnd,0),0,RND_MAX);
+  var unitFac=Math.round(num(eco.dep)*0.9+num(eco.fit)*0.35+num(eco.stock)*0.55);
+  var facility=Math.round(unitFac*(1+0.55*(n-1)));      /* 호점별 시설·재고 잔존가 */
+  var ratingQ=clamp(num(b.rating,4.3)/4.3,0.80,1.15);
+  var rndQ=1+0.05*rnd;
+  var branchQ=1+0.02*Math.min(40,n-1);
+  var brandQ=1+clamp(num(S.spec.rep),0,100)*0.0008;     /* 개인 인지도·브랜드 */
+  var ipoQ=b.ipo?IPO_PREMIUM:1;                         /* 상장 프리미엄(경영권 지분) */
+  var quality=ratingQ*rndQ*branchQ*brandQ*ipoQ;
+  var mult=12;
+  var goodwill;
+  if(p.net>0) goodwill=Math.round(p.net*mult*quality);
+  else goodwill=Math.round(p.net*4);                    /* 적자 — 승계 부담(음수 권리금) */
+  var floorG=Math.round(-facility*0.6);
+  if(goodwill<floorG) goodwill=floorG;
+  var subtotal=Math.max(0,facility+goodwill);
+  var fee=Math.round(subtotal*BIZ_SALE_FEE);
+  var net=subtotal-fee;
+  return {facility:facility, goodwill:goodwill, quality:quality, ratingQ:ratingQ, rndQ:rndQ,
+    branchQ:branchQ, brandQ:brandQ, ipoQ:ipoQ, subtotal:subtotal, fee:fee, net:net, p:p, deficit:p.net<=0};
+}
+ACT.sheetSellBiz=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return toast('사업장을 찾을 수 없습니다','bad');
+  var q=bizSaleQuote(b); if(!q) return toast('매각 정보를 계산할 수 없습니다','bad');
+  var isFam=(b===S.famBiz), p=q.p, bid=opBidOf(b);
+  var h='<h3>💰 '+esc(plainName(b))+' 매각 (양도)</h3><p class="lead">사업체와 직원을 통째로 넘기고 권리금·영업가치를 현금으로 받습니다.</p>';
+  if(q.deficit) h+='<div class="note warn"><span class="ic">📉</span><div>적자 사업체 — 영업권(권리금)이 <b>'+signedWon(q.goodwill)+'</b>으로 하락했습니다. 적자 부담을 떠안는 조건의 승계입니다.</div></div>';
+  if(b.ipo) h+='<div class="note warn"><span class="ic">📈</span><div>상장사 — <b>경영권 지분 매각</b>으로 처리되며 상장폐지됩니다. 분기 배당·주가 프리미엄이 사라집니다.</div></div>';
+  if(isFam) h+='<div class="note bad"><span class="ic">👑</span><div>가업 양도 — 승계받은 가업을 처분합니다. 가업 순익과 승계 혜택이 사라지고 다시 승계할 수 없습니다.</div></div>';
+  h+='<div class="inv-h">💰 매각가 산출 내역</div><div class="payslip">';
+  h+=psRow('시설·재고 잔존가'+(p.n>1?' ('+p.n+'호점)':''),'+'+comma(q.facility));
+  h+=psRow('영업권·권리금 (월 순익 '+signedWon(p.net)+' × 12개월 × 품질 ×'+(Math.round(q.quality*100)/100)+')',(q.goodwill>=0?'+':'')+comma(q.goodwill),q.goodwill>=0?'':'ded');
+  h+='<div class="ps-row total"><span>매각가 합계</span><b>'+comma(q.subtotal)+'</b></div>';
+  h+=psRow('중개·세무 수수료 ('+Math.round(BIZ_SALE_FEE*100)+'%)','-'+comma(q.fee),'ded');
+  h+='<div class="ps-row total"><span>실수령액</span><b style="color:var(--pos)">+'+comma(q.net)+'</b></div></div>';
+  h+='<div class="mini" style="margin-top:6px">품질 계수 — 별점 '+p.rating.toFixed(1)+' ×'+q.ratingQ.toFixed(2)+' · R&D Lv.'+p.rnd+' ×'+q.rndQ.toFixed(2)+' · 지점 '+p.n+' ×'+q.branchQ.toFixed(2)+' · 인지도 ×'+q.brandQ.toFixed(2)+(b.ipo?' · 상장 ×'+q.ipoQ.toFixed(2):'')+'</div>';
+  h+='<div class="inv-h" style="margin-top:10px">📉 매각 후 월 현금흐름</div>';
+  h+=infoRow('이 사업체 월 순익',(p.net>=0?'+':'')+wonShort(p.net)+(p.net>0?' 제거':' 적자 부담 제거'),p.net>0?'neg':'pos');
+  h+=infoRow('매각 후 월 현금흐름 변화',signedWon(-p.net),p.net>0?'neg':'pos');
+  if(b.ipo) h+=infoRow('상장 배당','분기 배당 사라짐','neg');
+  h+=infoRow('직원 승계','퇴직금 정산 없음 — 전 직원 그대로 인수','pos');
+  h+='<div class="note" style="margin-top:8px"><span class="ic">💡</span><div>매각 대금은 즉시 현금으로 들어옵니다. 폐업(시설 회수·퇴직금 차감)보다 유리합니다.</div></div>';
+  h+='<button class="btn gold full" data-act="sellBiz" data-bid="'+bid+'" style="margin-top:10px">💰 매각 확정 (+'+wonShort(q.net)+')</button>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">취소</button>';
+  openSheet(h);
+};
+ACT.sellBiz=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return toast('사업장을 찾을 수 없습니다','bad');
+  var q=bizSaleQuote(b); if(!q) return toast('매각 정보를 계산할 수 없습니다','bad');
+  var p=q.p, isFam=(b===S.famBiz), wasIpo=!!b.ipo;
+  S.cash+=q.net;
+  if(isFam){ S.famBiz=null; S.flags=S.flags||{}; S.flags.famSold=1; }
+  else { S.biz=S.biz.filter(function(x){ return x!==b&&x.id!==b.id; }); }
+  news('💰 '+plainName(b)+' 매각 — 실수령 '+short(q.net)+'원 (매각가 '+short(q.subtotal)+' · 수수료 '+short(q.fee)+')'+(wasIpo?' · 상장폐지':''),'good');
+  save(true); render();
+  var h='<h3>💰 매각 완료!</h3><p class="lead">'+esc(plainName(b))+'</p>'+
+    infoRow('매각가',wonShort(q.subtotal))+
+    infoRow('중개·세무 수수료','-'+wonShort(q.fee),'neg')+
+    infoRow('실수령액','+'+wonShort(q.net),'pos')+
+    infoRow('매각 후 월 현금흐름',signedWon(-p.net),p.net>0?'neg':'pos')+
+    (wasIpo?infoRow('상장','상장폐지 완료'):'')+
+    '<div class="note good" style="margin-top:8px"><span class="ic">💰</span><div>현금으로 입금되었습니다.'+(isFam?' 가업이 처분되었습니다.':'')+'</div></div>'+
+    '<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>';
+  openSheet(h);
+};
+
+/* =========================================================================
+   👥 직원 관리 시트
+   ========================================================================= */
+function opBidOf(b){ return (b===S.famBiz)?'fam':(b?b.id:''); }
+function reopenHr(b){
+  if(!b) return;
+  if(b===S.famBiz&&!S.famBiz) return;
+  openHrSheet(b);
+}
+function hrBar(label,val,color){
+  val=clamp(Math.round(num(val)),0,100);
+  return '<div class="mono-row"><span>'+label+'</span><b>'+val+' / 100</b></div>'+
+    '<div class="prog"><i style="width:'+val+'%;background:'+(color||'var(--em)')+'"></i></div>';
+}
+function hrItem(title,desc,btnHtml,cls){
+  return '<div class="item'+(cls?' '+cls:'')+'"><div class="body"><div class="t">'+title+'</div>'+
+    '<div class="d">'+desc+'</div>'+(btnHtml?'<div class="btn-row" style="margin-top:6px">'+btnHtml+'</div>':'')+'</div></div>';
+}
+function openHrSheet(b){
+  var eco=bizEcon(b), p=bizPnL(b,false); if(!eco||!p) return;
+  var bid=opBidOf(b), h=hrSync(b), roles=h.roles;
+  var staff=Math.max(0,num(b.staff,0)), cap=opStaffMax(b);
+  var html='<h3>👥 '+esc(plainName(b))+' 직원 관리</h3>';
+  html+='<p class="lead">직원 '+staff+'명 / 정원 '+cap+'명 · 필요 '+Math.ceil(p.need)+'명'+(p.n>1?' · '+p.n+'호점':'')+'</p>';
+  if(num(eco.staffWage)<=0){
+    html+='<div class="note"><span class="ic">🧊</span><div>무인 운영 업종입니다 — 직원 없이 돌아갑니다.</div></div>';
+    html+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:10px">닫기</button>';
+    openSheet(html); return;
+  }
+  var morale=clamp(Math.round(num(b.morale,60)),0,100), loy=Math.round(h.loyalty);
+  html+='<div class="stats">'+
+    '<div class="stat"><div class="k">사기</div><div class="v" style="color:'+(morale<35?'var(--neg)':'')+'">'+morale+'</div></div>'+
+    '<div class="stat"><div class="k">충성도</div><div class="v" style="color:'+(loy<35?'var(--neg)':'')+'">'+loy+'</div></div>'+
+    '<div class="stat"><div class="k">숙련도</div><div class="v">'+Math.round(p.skillAvg)+'</div></div></div>';
+  html+=hrBar('직원 사기',morale,morale<35?'var(--neg)':'var(--em)');
+  html+=hrBar('충성도',loy,loy<35?'var(--neg)':'var(--gold2)');
+  var risk=hrTurnoverRisk(b,eco);
+  html+='<div class="mini">이번 달 이직 위험 '+Math.round(risk*1000)/10+'% · 숙련 계수 ×'+p.skillMult.toFixed(2)+' · 충성 계수 ×'+p.loyaltyMult.toFixed(2)+'</div>';
+  if(staff<p.need) html+='<div class="note warn" style="margin-top:6px"><span class="ic">!</span><div>인력 부족 — 매출 상한이 '+Math.round(p.cap*100)+'%로 막혀 있습니다 ('+Math.ceil(p.need-staff)+'명 더 필요)</div></div>';
+  if(morale<35) html+='<div class="note bad" style="margin-top:6px"><span class="ic">!</span><div>사기 위험 — 이직·태업 위험. 성과급·복지·연봉 인상으로 개선하세요.</div></div>';
+  else if(loy<35) html+='<div class="note warn" style="margin-top:6px"><span class="ic">!</span><div>충성도 낮음 — 이직 위험이 높아졌습니다.</div></div>';
+
+  /* 1) 직원 구성 */
+  html+='<div class="inv-h">🧑‍🤝‍🧑 직원 구성 <span>역할별 급여·숙련</span></div>';
+  var promoFee=hrPromoCost(b);
+  for(var ri=0;ri<HR_ROLE_KEYS.length;ri++){
+    var rk=HR_ROLE_KEYS[ri], rd=HR_ROLE_KEYS[ri]?hrRoleDef(rk):null, cnt=num(roles[rk],0), nr=hrNextRole(rk);
+    var monthly=Math.round(num(eco.staffWage)*rd.wage*num(hrWageDef(h.wage).mult,1)*1.14);
+    var btn='';
+    btn+='<button class="btn xs pri" data-act="hrHire" data-bid="'+bid+'" data-role="'+rk+'" data-n="1">+1명</button>';
+    btn+='<button class="btn xs" data-act="hrHire" data-bid="'+bid+'" data-role="'+rk+'" data-n="5">+5명</button>';
+    if(cnt>0) btn+='<button class="btn xs danger" data-act="hrFire" data-bid="'+bid+'" data-role="'+rk+'" data-n="1">−1명</button>';
+    if(nr&&cnt>0) btn+='<button class="btn xs gold" data-act="hrPromote" data-bid="'+bid+'" data-role="'+rk+'">→'+hrRoleDef(nr).name+' 승진</button>';
+    html+=hrItem(rd.icon+' '+rd.name+' <span class="tag'+(cnt>0?' em':'')+'">'+cnt+'명</span>',
+      rd.desc+' · 월 급여 '+short(monthly)+'/인'+(nr&&cnt>0?' · 승진 축하금 '+short(promoFee):''),btn,cnt>0?'on':'');
+  }
+  html+='<div class="mini">필요 인력 '+Math.ceil(p.need)+'명 · 정원 '+cap+'명 · 1인 초과 채용은 정원까지 자동 제한됩니다.</div>';
+
+  /* 2) 교육·훈련 */
+  html+='<div class="inv-h">📚 교육·훈련 <span>사업체 전체 적용 · Lv.5까지</span></div>';
+  for(var ti=0;ti<HR_TRAIN.length;ti++){
+    var td=HR_TRAIN[ti], lv=num(h.train[td.id],0), tb='';
+    if(lv<td.max){
+      var tc=hrTrainCost(eco,b,td.id,lv+1);
+      tb='<button class="btn xs pri" data-act="hrTrain" data-bid="'+bid+'" data-key="'+td.id+'">Lv.'+(lv+1)+' 교육 ('+short(tc)+')</button>';
+    } else tb='<span class="tag gold">MAX</span>';
+    html+=hrItem(td.icon+' '+td.name+' <span class="tag'+(lv>0?' em':'')+'">Lv.'+lv+' / '+td.max+'</span>',td.desc+' — 현재 효과 '+hrTrainNowText(td,lv),tb,lv>0?'on':'');
+  }
+
+  /* 3) 복지 패키지 */
+  html+='<div class="inv-h">🌿 복지 패키지 <span>월 비용 · 사기·충성</span></div>';
+  for(var wi=0;wi<HR_WELFARE.length;wi++){
+    var wd=HR_WELFARE[wi], on=!!h.welfare[wd.id];
+    var wcost=wd.costPer?('1인 '+short(wd.costPer)+'/월 · 총 '+short(wd.costPer*staff)+'/월'):'';
+    if(wd.costPct) wcost='매출 '+Math.round(wd.costPct*1000)/10+'% + 1인 '+short(wd.costPer)+'/월';
+    var wb='<button class="btn xs '+(on?'danger':'pri')+'" data-act="hrWelfare" data-bid="'+bid+'" data-id="'+wd.id+'">'+(on?'해지':'도입')+'</button>';
+    html+=hrItem(wd.icon+' '+wd.name+' <span class="tag'+(on?' em':'')+'">'+(on?'도입 중':'미도입')+'</span>',wd.desc+' · '+wcost,wb,on?'on':'');
+  }
+
+  /* 4) 연봉 수준 + 성과급 */
+  html+='<div class="inv-h">💰 연봉 수준 <span>이직·사기 직결</span></div>';
+  for(var wgi=0;wgi<HR_WAGE_KEYS.length;wgi++){
+    var wk=HR_WAGE_KEYS[wgi], wgd=hrWageDef(wk), cur=(h.wage===wk), gb='';
+    if(cur) gb='<span class="tag em">적용 중</span>';
+    else gb='<button class="btn xs" data-act="hrWage" data-bid="'+bid+'" data-id="'+wk+'">변경</button>';
+    html+=hrItem(wgd.icon+' '+wgd.name+' (급여 '+Math.round(wgd.mult*100)+'%)',wgd.desc,gb,cur?'on':'');
+  }
+  var cool=Math.max(0,15-(S.day-num(h.bonusDay,-99)));
+  html+='<div class="inv-h">🎁 특별 성과급 <span>즉시 사기·충성 상승</span></div>';
+  if(staff<=0){
+    html+='<div class="note"><span class="ic">🎁</span><div>지급할 직원이 없습니다.</div></div>';
+  } else if(cool>0){
+    html+='<div class="note warn"><span class="ic">🎁</span><div>성과급은 15일에 한 번 — 다음 지급까지 <b>'+cool+'일</b> 남았습니다.</div></div>';
+  } else {
+    var cHalf=hrBonusCost(b,'half'), cFull=hrBonusCost(b,'full');
+    html+=hrItem('🎁 반달 성과급 <span class="tag">사기 +8 · 충성 +10</span>','직원 1인당 반달 급여 상당 · 총 '+short(cHalf),
+      '<button class="btn xs pri" data-act="hrBonus" data-bid="'+bid+'" data-kind="half">지급 ('+short(cHalf)+')</button>');
+    html+=hrItem('🎁🎁 한 달 특별 성과급 <span class="tag gold">사기 +16 · 충성 +22</span>','직원 1인당 한 달 급여 상당 · 총 '+short(cFull),
+      '<button class="btn xs gold" data-act="hrBonus" data-bid="'+bid+'" data-kind="full">지급 ('+short(cFull)+')</button>');
+  }
+
+  /* 5) 팀장 */
+  html+='<div class="inv-h">👑 팀장(매니저) <span>매장 리더</span></div>';
+  var leadN=num(roles.lead,0), leadOn=!!(h.leadActive&&leadN>0);
+  var leadPay=Math.round(num(eco.staffWage)*0.15);
+  if(leadN<1){
+    html+='<div class="note"><span class="ic">👑</span><div>팀장급 직원이 없습니다 — <b>팀장급 채용</b> 또는 다른 직원을 <b>승진</b>시켜 지정하세요.</div></div>';
+  } else {
+    html+=hrItem('👑 팀장 지정 <span class="tag'+(leadOn?' em':'')+'">'+(leadOn?'지정됨':'미지정')+'</span>',
+      '효과: 매출 +3% · 별점 방어 +0.03/월 · 매장 상태 악화 −15% · 사기 +0.8/월 · 월 수당 '+short(leadPay)+' (팀장급 '+leadN+'명 중 1명)',
+      '<button class="btn xs '+(leadOn?'danger':'gold')+'" data-act="hrLeader" data-bid="'+bid+'">'+(leadOn?'팀장 해제':'팀장 지정')+'</button>',leadOn?'on':'');
+  }
+
+  html+='<div class="btn-row" style="margin-top:10px">'+
+    (b===S.famBiz?'<button class="btn sm" data-act="sheetFamBiz">← 사업장 관리</button>':'<button class="btn sm" data-act="sheetBiz" data-id="'+b.id+'">← 사업장 관리</button>')+
+    '<button class="btn sm ghost" data-act="closeSheet">닫기</button></div>';
+  openSheet(html);
+}
+function hrTrainNowText(d,lv){
+  if(!lv) return '없음';
+  if(d.id==='work') return '매출 +'+(2*lv)+'%';
+  if(d.id==='service') return '별점 방어 +'+(0.02*lv).toFixed(2)+'/월 · 불만 위험 −'+(10*lv)+'%';
+  if(d.id==='safety') return '사고 위험 −'+(6*lv)+'% · 상태 악화 −'+(5*lv)+'%';
+  if(d.id==='lead') return '사기 +'+(0.3*lv).toFixed(1)+' · 충성 +'+(0.2*lv).toFixed(1)+'/월';
+  return '';
+}
+ACT.sheetHR=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return toast('사업장을 찾을 수 없습니다','bad');
+  openHrSheet(b);
+};
+
+/* ---------------- HR 액션 ---------------- */
+ACT.hrHire=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  if(num(eco.staffWage)<=0) return toast('무인 운영 업종이라 직원을 두지 않습니다','info');
+  var role=HR_ROLES[el.getAttribute('data-role')]?el.getAttribute('data-role'):'junior';
+  var want=Math.max(1,Math.floor(num(el.getAttribute('data-n'),1)));
+  hrSync(b);
+  var room=opStaffMax(b)-num(b.staff);
+  if(room<=0) return toast('인력 정원입니다 ('+opStaffMax(b)+'명)','bad');
+  var take=Math.min(want,room), h=hrFix(b), d=hrRoleDef(role);
+  h.roles[role]=num(h.roles[role],0)+take; b.staff=num(b.staff)+take;
+  hrSync(b);
+  var monthly=Math.round(num(eco.staffWage)*d.wage*num(hrWageDef(h.wage).mult,1)*1.14);
+  news(plainName(b)+' '+d.name+' '+take+'명 채용 — 월 급여 '+short(monthly)+'/인 (4대보험 포함)','info');
+  if(take<want) toast('정원('+opStaffMax(b)+'명)까지 '+take+'명만 채용했습니다','info'); else toast(d.name+' '+take+'명 채용 완료','good');
+  save(true); reopenHr(b);
+};
+ACT.hrFire=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  var role=HR_ROLES[el.getAttribute('data-role')]?el.getAttribute('data-role'):'junior';
+  var want=Math.max(1,Math.floor(num(el.getAttribute('data-n'),1)));
+  hrSync(b);
+  var h=hrFix(b), avail=num(h.roles[role],0), d=hrRoleDef(role);
+  if(avail<=0) return toast(d.name+' 직원이 없습니다','info');
+  var take=Math.min(want,avail);
+  var sev=Math.round(num(eco.staffWage)*d.wage*2*take);
+  if(num(S.cash)<sev) return toast('퇴직금 '+short(sev)+'원이 부족합니다','bad');
+  S.cash-=sev; hrRemoveRole(b,role,take);
+  b.morale=clamp(num(b.morale,60)-2,0,100);
+  news(plainName(b)+' '+d.name+' '+take+'명 정리 — 퇴직금 '+short(sev)+'원','warn');
+  toast(d.name+' '+take+'명 정리 · 퇴직금 '+short(sev)+'원','info');
+  save(true); reopenHr(b);
+};
+ACT.hrPromote=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  var role=el.getAttribute('data-role'), next=hrNextRole(role);
+  if(!next) return;
+  hrSync(b);
+  var h=hrFix(b), d=hrRoleDef(role), nd=hrRoleDef(next);
+  if(num(h.roles[role],0)<=0) return toast(d.name+' 직원이 없습니다','info');
+  var fee=hrPromoCost(b);
+  if(num(S.cash)<fee) return toast('승진 축하금 '+short(fee)+'원이 부족합니다','bad');
+  S.cash-=fee; h.roles[role]=num(h.roles[role],0)-1; h.roles[next]=num(h.roles[next],0)+1;
+  b.morale=clamp(num(b.morale,60)+1.5,0,100); h.loyalty=clamp(h.loyalty+2,0,100);
+  news(plainName(b)+': '+d.name+' → '+nd.name+' 승진 (축하금 '+short(fee)+'원)','good');
+  toast(d.name+' → '+nd.name+' 승진','good');
+  save(true); reopenHr(b);
+};
+ACT.hrTrain=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  var key=el.getAttribute('data-key'), d=hrTrainDef(key); if(!d) return;
+  hrSync(b);
+  var h=hrFix(b), lv=num(h.train[key],0);
+  if(lv>=d.max) return toast('이미 최대 단계입니다','info');
+  var cost=hrTrainCost(eco,b,key,lv+1);
+  if(num(S.cash)<cost) return toast('교육비 '+short(cost)+'원이 부족합니다','bad');
+  S.cash-=cost; h.train[key]=lv+1;
+  if(num(b.staff)>0){ b.morale=clamp(num(b.morale,60)+1,0,100); h.loyalty=clamp(h.loyalty+0.5,0,100); }
+  news(plainName(b)+' '+d.name+' Lv.'+(lv+1)+' 실시 — '+d.desc,'good');
+  toast(d.name+' Lv.'+(lv+1)+' 완료','good');
+  save(true); reopenHr(b);
+};
+ACT.hrWelfare=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var w=hrWelfareDef(el.getAttribute('data-id')); if(!w) return;
+  hrSync(b);
+  var h=hrFix(b), on=!h.welfare[w.id];
+  h.welfare[w.id]=on?1:0;
+  if(on&&num(b.staff)>0){ b.morale=clamp(num(b.morale,60)+1,0,100); h.loyalty=clamp(h.loyalty+1,0,100); }
+  news(plainName(b)+' 복지 '+(on?'도입':'해지')+' — '+w.name,'info');
+  toast(w.name+' '+(on?'도입':'해지'),on?'good':'info');
+  save(true); reopenHr(b);
+};
+ACT.hrWage=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var id=el.getAttribute('data-id'), d=HR_WAGES[id]; if(!d) return;
+  hrSync(b);
+  var h=hrFix(b);
+  if(h.wage===id) return toast('이미 '+d.name+' 수준입니다','info');
+  h.wage=id;
+  if(id==='low'){ b.morale=clamp(num(b.morale,60)-6,0,100); h.loyalty=clamp(h.loyalty-6,0,100); }
+  if(id==='high'){ b.morale=clamp(num(b.morale,60)+3,0,100); h.loyalty=clamp(h.loyalty+3,0,100); }
+  news(plainName(b)+' 연봉 수준 → '+d.name+' ('+d.desc+')','info');
+  toast('연봉 수준 → '+d.name,'info');
+  save(true); reopenHr(b);
+};
+ACT.hrBonus=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  if(num(b.staff)<=0) return toast('지급할 직원이 없습니다','info');
+  hrSync(b);
+  var h=hrFix(b), kind=(el.getAttribute('data-kind')==='full')?'full':'half';
+  if(S.day-num(h.bonusDay,-99)<15) return toast('성과급은 15일에 한 번 지급할 수 있습니다','info');
+  var cost=hrBonusCost(b,kind);
+  if(num(S.cash)<cost) return toast('성과급 '+short(cost)+'원이 부족합니다','bad');
+  S.cash-=cost; h.bonusDay=S.day;
+  var dm=(kind==='full')?16:8, dl=(kind==='full')?22:10;
+  b.morale=clamp(num(b.morale,60)+dm,0,100); h.loyalty=clamp(h.loyalty+dl,0,100);
+  news(plainName(b)+' 특별 성과급 '+short(cost)+'원 지급 — 사기 +'+dm+' · 충성 +'+dl,'good');
+  toast('성과급 지급 — 사기 +'+dm+' · 충성 +'+dl,'good');
+  save(true); reopenHr(b);
+};
+ACT.hrLeader=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  hrSync(b);
+  var h=hrFix(b);
+  if(num(h.roles.lead,0)<=0) return toast('팀장급 직원이 필요합니다 — 팀장급 채용 또는 승진','info');
+  h.leadActive=h.leadActive?0:1;
+  if(h.leadActive){
+    b.morale=clamp(num(b.morale,60)+2,0,100); h.loyalty=clamp(h.loyalty+2,0,100);
+    news(plainName(b)+' 팀장 지정 — 매출 +3%·별점 방어·상태 악화 완화 (월 수당 '+short(Math.round(num(eco.staffWage)*0.15))+'원)','good');
+    toast('팀장 지정 — 매출 +3%','good');
+  } else {
+    news(plainName(b)+' 팀장 해제','info');
+    toast('팀장 해제','info');
+  }
+  save(true); reopenHr(b);
+};
+
+/* 기존 간단 채용/정리(사업장 운영 시트) — HR 역할과 동기화 */
+ACT.hire=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  var eco=bizEcon(b); if(!eco) return;
+  if(num(eco.staffWage)<=0) return toast('무인 운영 업종이라 직원을 두지 않습니다','info');
+  hrSync(b);
+  if(num(b.staff)>=opStaffMax(b)) return toast('인력 정원입니다 ('+opStaffMax(b)+'명)','bad');
+  var h=hrFix(b); h.roles.junior=num(h.roles.junior,0)+1; b.staff=num(b.staff)+1;
+  news((b.name||'사업장')+' 직원 채용 (신입) — 월 급여 '+short(eco.staffWage)+' + 4대보험','info');
+  save(true); reopenOp(b);
+};
+ACT.fire=function(el){
+  var b=findOp(el.getAttribute('data-bid')); if(!b) return;
+  hrSync(b);
+  if(num(b.staff)<=0) return toast('정리할 직원이 없습니다','info');
+  var eco=bizEcon(b), h=hrFix(b), rk=hrLowestRole(h.roles); if(!rk||!eco) return;
+  var rd=hrRoleDef(rk), sev=Math.round(num(eco.staffWage)*rd.wage*2);
+  if(num(S.cash)<sev) return toast('퇴직금 '+short(sev)+'원이 부족합니다','bad');
+  S.cash-=sev; hrRemoveRole(b,rk,1);
+  b.morale=clamp(num(b.morale,60)-2,0,100);
+  news(plainName(b)+' '+rd.name+' 1명 정리 — 퇴직금 '+short(sev)+'원','bad');
+  save(true); reopenOp(b);
+};
+
+/* =========================================================================
+   🎓 스펙 정체 해소 (v1.8) — 학벌 업그레이드(대학원·MBA·최고위) · 사업 경력/성과
+   ========================================================================= */
+function bizSpecCareerYears(){
+  var y=0, day=num(S.day,0);
+  (S.biz||[]).forEach(function(b){
+    if(b.sold) return;
+    var d=(day-num(b.day,day))/DAYS_PER_YEAR; if(d>y) y=d;
+  });
+  if(S.famBiz){ var df=(day-num(S.famBiz.day,day))/DAYS_PER_YEAR+1; if(df>y) y=df; }
+  return Math.max(0,Math.round(y*10)/10);
+}
+function bizSpecPerf(){
+  var list=(S.biz||[]).filter(function(b){ return !b.sold; });
+  var cnt=list.length+(S.famBiz?1:0); if(!cnt) return 0;
+  var val=0; try{ val=(typeof bizValue==='function'?bizValue():0)+(typeof famBizValue==='function'?famBizValue():0); }catch(e){ val=0; }
+  var maxBr=0, totalNet=0;
+  list.forEach(function(b){ maxBr=Math.max(maxBr,branchN(b)); var p=bizPnL(b,false); if(p&&p.net>0) totalNet+=p.net; });
+  if(S.famBiz){ maxBr=Math.max(maxBr,branchN(S.famBiz)); var fp=bizPnL(S.famBiz,false); if(fp&&fp.net>0) totalNet+=fp.net; }
+  var valPart=clamp(Math.log(Math.max(10,val))/Math.LN10*6-30,0,45);
+  var scalePart=Math.min(25,cnt*5+Math.floor(maxBr/5)*2);
+  var profitPart=clamp(Math.log(Math.max(1,totalNet))/Math.LN10*4-16,0,30);
+  return clamp(Math.round(valPart+scalePart+profitPart),0,100);
+}
+function eduTierLabel(t){ t=clamp(Math.round(num(t,0)),0,5); return EDU_TIER_NAMES[t]||('tier '+t); }
+function eduCourseLeft(){ if(!S.flags||!S.flags.eduCourse) return 0; return Math.max(0,num(S.flags.eduCourse.end)-num(S.day)); }
+function eduUpgradeGate(up){
+  if(!up) return {ok:false, why:'알 수 없는 과정'};
+  var tier=clamp(num(S.edu&&S.edu.tier,0),0,5);
+  if(tier>=up.target) return {ok:false, why:'이미 더 높은 학벌입니다 ('+eduTierLabel(tier)+')', done:true};
+  if(up.needTier>0&&tier<up.needTier) return {ok:false, why:'4년제 학사(tier 3) 이상 필요 — 학점은행제·편입 먼저'};
+  var hasBiz=((S.biz||[]).filter(function(b){ return !b.sold; }).length>0)||!!S.famBiz;
+  if(up.needBiz&&!hasBiz) return {ok:false, why:'사업체 운영 중에만 지원 가능'};
+  if(S.flags&&S.flags.eduCourse) return {ok:false, why:'이미 학업 과정 중 ('+eduCourseLeft()+'일 남음)'};
+  if(num(S.cash)<num(up.cost)) return {ok:false, why:'수업료 '+wonShort(up.cost)+' 부족'};
+  return {ok:true, why:''};
+}
+function eduAfterSpec(up){
+  var tier=clamp(num(S.edu&&S.edu.tier,0),0,5);
+  var gain=Math.max(0,up.target-tier)*5;
+  return Math.min(100,Math.round(specScore()+gain));
+}
+function eduUpgradeHtml(){
+  var tier=clamp(num(S.edu&&S.edu.tier,0),0,5), h='';
+  h+='<div class="mono-row"><span>현재 학벌</span><b>'+esc((S.edu&&S.edu.univ)||eduTierLabel(tier))+' · '+eduTierLabel(tier)+' ('+(tier*5)+'점)</b></div>';
+  h+='<div class="prog"><i style="width:'+(tier*20)+'%"></i></div>';
+  h+='<div class="mini" style="margin-bottom:6px">학벌 점수 = tier × 5점 (최대 25점). 학벌이 낮아 스펙이 막혔을 때 돈과 시간으로 올립니다.</div>';
+  var c=(S.flags&&S.flags.eduCourse)||null;
+  if(c){
+    var cd=eduUpgradeDef(c.id);
+    h+='<div class="note warn"><span class="ic">🏫</span><div><b>'+(cd?cd.name:'학업 과정')+'</b> 수강 중 — 수료까지 <b>'+Math.max(1,eduCourseLeft())+'일</b> (수료 시 학벌 '+(cd?eduTierLabel(cd.target):'')+' · '+(cd?cd.target*5:0)+'점)</div></div>';
+  }
+  EDU_UPGRADES.forEach(function(up){
+    var g=eduUpgradeGate(up);
+    var btn;
+    if(g.done) btn='<span class="tag em">달성</span>';
+    else btn='<button class="btn sm '+(g.ok?'pri':'')+'" data-act="eduEnroll" data-id="'+up.id+'">'+(g.ok?'지원 (1 AP · '+up.days+'일)':'조건 미달')+'</button>';
+    h+='<div class="item'+(g.done?' on':'')+'"><div class="body"><div class="t">'+up.icon+' '+up.name+
+      (g.done?' <span class="tag em">완료</span>':' <span class="tag">'+eduTierLabel(up.target)+' · '+(up.target*5)+'점</span>')+'</div>'+
+      '<div class="d">'+esc(up.desc)+' · 수업료 '+wonShort(up.cost)+' · '+up.days+'일</div>'+
+      (!g.ok&&!g.done?'<div class="d"><b class="neg">'+esc(g.why)+'</b></div>':'')+
+      (g.ok?'<div class="d">수료 후 내 스펙 ≈ <b class="pos">'+eduAfterSpec(up)+'점</b></div>':'')+
+      '</div><div class="r">'+btn+'</div></div>';
+  });
+  return h;
+}
+ACT.eduEnroll=function(el){
+  if(healBlock()) return;
+  var up=eduUpgradeDef(el.getAttribute('data-id')); if(!up) return;
+  var g=eduUpgradeGate(up);
+  if(!g.ok) return toast(g.why,'bad');
+  if(!useAP(1)) return;
+  S.cash-=num(up.cost);
+  S.flags.eduCourse={id:up.id, start:S.day, end:S.day+num(up.days)};
+  addFat(4);
+  news('🏫 '+up.name+' 입학 — 수업료 '+short(up.cost)+'원 · '+up.days+'일 뒤 수료','info');
+  toast(up.name+' 입학 — '+up.days+'일 과정','good');
+  save(true); render();
+};
+ACT.eduGuideGo=function(){ closeSheet(); UI.tab='work'; UI.sub.work='find'; render(); };
+function specGuideHtml(){
+  var p=specParts(), sc=p.total, h='';
+  h+='<p class="lead">내 스펙 <b>'+sc+'점</b> — 전문직 개업·고액 연봉 문턱은 80점입니다.'+(sc<80?' <b class="neg">'+(80-sc)+'점 부족.</b>':' <b class="pos">문턱 돌파!</b>')+'</p>';
+  h+='<div class="payslip">';
+  h+=psRow('학벌 ('+eduTierLabel(S.edu&&S.edu.tier)+')',Math.round(p.edu)+' / 25','');
+  h+=psRow('어학 ('+num(S.spec.lang).toFixed(1)+'/5.0)',Math.round(p.lang)+' / 18','');
+  h+=psRow('자격증 ('+(S.spec.cert||[]).length+'종)',Math.round(p.cert)+' / 45','');
+  h+=psRow('경력 ('+p.yrs.toFixed(1)+'년'+(p.bizYrs>0?' · 사업 '+p.bizYrs+'년':'')+')',Math.round(p.career)+' / 18','');
+  h+=psRow('성과 ('+(p.bizPerf>0?'사업 성과 '+p.bizPerf:'업무 성과 '+Math.round(Math.max(num(S.spec.perf),S.job?num(S.job.perf):0)))+')',Math.round(p.perf)+' / 20','');
+  h+='<div class="ps-row total"><span>합계</span><b>'+sc+' / 100</b></div></div>';
+  h+='<div class="inv-h">🚀 80점 돌파 루트</div>';
+  var eduMaxGain=Math.max(0,25-Math.round(p.edu));
+  h+='<div class="note good"><span class="ic">🎓</span><div><b>① 학벌 업그레이드 (최대 +'+eduMaxGain+'점)</b><br>'+
+    '학점은행제·편입(1,200만 · 80일) → 4년제(15점) → 국내 대학원(4,500만 · 200일) 또는 해외 MBA(1.2억 · 300일, 25점). 사업체가 있으면 <b>경영자 최고위 과정(3,000만 · 60일)</b>로 바로 20점.</div></div>';
+  h+='<div class="note"><span class="ic">🏢</span><div><b>② 사업·CEO 경력·성과 (최대 +38점)</b><br>'+
+    '사업체를 오래 운영할수록 <b>경력</b>(연 2점 · 최대 18점), 기업가치·지점·월 순익이 클수록 <b>경영 성과</b>(최대 20점)가 스펙에 반영됩니다. 현재 사업 경력 '+p.bizYrs.toFixed(1)+'년 · 경영 성과 '+p.bizPerf+'/100.</div></div>';
+  h+='<div class="note"><span class="ic">💼</span><div><b>③ 취업·입대</b><br>'+
+    '직장 경력도 연 2점. 미필이면 입대(18개월)로 경력 +1년(2점)과 병역 가산을 받습니다. <span class="mini">(사업 중에는 입대 불가)</span></div></div>';
+  h+='<div class="note"><span class="ic">📜</span><div><b>④ 어학·자격증 마무리</b><br>'+
+    '어학 5.0(18점)은 만점 — 남았다면 자격증으로 최대 45점까지. 현재 '+Math.round(p.lang)+'/18 · '+Math.round(p.cert)+'/45</div></div>';
+  h+='<button class="btn pri full" data-act="eduGuideGo" style="margin-top:10px">🏫 학벌·경력 업그레이드 보러 가기</button>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
+  return h;
+}
+ACT.sheetSpecGuide=function(){
+  openSheet('<h3>🧭 스펙 올리는 법</h3>'+specGuideHtml());
+};
 
 /* =========================================================================
    BOOT
