@@ -668,7 +668,7 @@ details.acc.plain>summary{font-size:11.5px;font-weight:700;min-height:40px;paddi
    리얼 인생 타이쿤 v1.0 REAL — core utilities
    ========================================================================= */
 'use strict';
-var APP_VER='v1.8.1 REAL';
+var APP_VER='v1.9 REAL';
 var SAVE_VERSION=7;
 var KEY_AUTO='rlt_save_auto', KEY_SLOT='rlt_slot_', KEY_UI='rlt_ui', KEY_MP='rlt_mp_room', KEY_META='rlt_meta';
 var START_Y=2026, START_M=3, START_D=2;   /* 2026-03-02 (월) 고1 입학 */
@@ -1133,6 +1133,7 @@ function taxDue(m){
     (S.cars||[]).forEach(function(c){ if(num(c.price)>0) ctax+=Math.round(num(c.tax)/2); });
     if(ctax>0){ t+=ctax; items.push({k:'자동차세 ('+cn+'대)',v:ctax}); }
   }
+  if(t>0&&typeof v19TaxReliefPct==='function'){ var vr=v19TaxReliefPct(); if(vr>0){ var vcut=Math.round(t*vr); t-=vcut; items.push({k:'자선재단 세액공제 ('+Math.round(vr*100)+'%)',v:-vcut}); } }
   return {total:t, items:items};
 }
 
@@ -2396,6 +2397,242 @@ function eduUpgradeDef(id){ for(var i=0;i<EDU_UPGRADES.length;i++) if(EDU_UPGRAD
 var EDU_TIER_NAMES=['고졸','전문대','4년제(중위)','4년제 학사','대학원 석사','SKY·명문대·MBA'];
 
 /* =========================================================================
+   DATA 5 — v1.9 REAL · 🎓 자녀 교육 커리큘럼 & 2세 승계
+                       · 💕 연인·자녀·친구 상호작용
+                       · 🏰 재벌 클럽(컬렉션·경매·자선재단)
+   ========================================================================= */
+
+/* ---------------- 자녀 교육 코스 4종 + 해외 유학 ---------------- */
+var V19_KID_TRACKS=[
+  {id:'general', name:'일반 과정', icon:'🎒', cost:0, tag:'균형 성장',
+   desc:'학원 부담 적게 공부·예술·운동을 고루. 기본 교재비만.',
+   growth:{study:0.30,biz:0.12,lang:0.14,art:0.16,bond:0.18,mental:0.18},
+   perk:'추가 비용 최소 · 균형 잡힌 성장'},
+  {id:'gifted', name:'영재·의대/전문직', icon:'🔬', cost:900000, tag:'학업·어학·멘탈',
+   desc:'영재반·의대 입시 전문 커리큘럼. 학업과 어학, 멘탈이 크게 오릅니다.',
+   growth:{study:0.52,biz:0.06,lang:0.26,art:0.06,bond:0.14,mental:0.22},
+   perk:'승계 시 우수 학벌 · 의예·법학·약학 전공'},
+  {id:'heir', name:'경영인 후계자', icon:'👔', cost:1200000, tag:'경영·인맥·언어',
+   desc:'주니어 경영 아카데미·외국어·인맥 수업. 승계 시 사업 보너스와 창업 자금.',
+   growth:{study:0.22,biz:0.50,lang:0.28,art:0.08,bond:0.16,mental:0.18},
+   perk:'승계 시 경영 보너스 · 창업 지원금 · 글로벌 인맥'},
+  {id:'arts', name:'예체능·크리에이터', icon:'🎨', cost:800000, tag:'예술·매력·인지도',
+   desc:'미술·음악·콘텐츠 제작 실전. 대회 입상 상금과 스타 기질을 키웁니다.',
+   growth:{study:0.14,biz:0.12,lang:0.14,art:0.54,bond:0.20,mental:0.20},
+   perk:'예술 대회 입상 · 승계 시 인지도·아티스트 칭호'},
+  {id:'ivy', name:'해외 조기유학·아이비리그', icon:'🌍', cost:3500000, tag:'유학·글로벌',
+   desc:'조기유학 → 보딩스쿨 → 아이비리그. 어학 만점과 글로벌 인맥, 최상위 학벌 보장.',
+   growth:{study:0.44,biz:0.20,lang:0.56,art:0.22,bond:0.10,mental:0.24},
+   perk:'어학 만점 · 아이비리그 학벌 · 글로벌 인맥'}
+];
+function v19KidTrack(id){ for(var i=0;i<V19_KID_TRACKS.length;i++) if(V19_KID_TRACKS[i].id===id) return V19_KID_TRACKS[i]; return V19_KID_TRACKS[0]; }
+var V19_KID_STATS=[
+  {id:'study',  name:'학업',   icon:'📚'},
+  {id:'biz',    name:'경영',   icon:'💼'},
+  {id:'lang',   name:'어학',   icon:'🌐'},
+  {id:'art',    name:'예술',   icon:'🎨'},
+  {id:'bond',   name:'친밀도', icon:'♥'},
+  {id:'mental', name:'멘탈',   icon:'🧠'}
+];
+var V19_IVY_STAGES=['준비 중','조기유학 (현지 초등)','보딩스쿨 (중·고)','아이비리그 입학'];
+
+/* ---------------- 자녀 단계별 이벤트 (선택지 결과) ---------------- */
+var V19_KID_EVENTS=[
+  /* 유아 */
+  {id:'first_step', stages:['baby'], title:'👶 첫 걸음마', body:'아이가 소파를 잡고 첫 걸음을 떼려 합니다. 어떻게 해 줄까요?',
+   opts:[{t:'손을 잡고 함께 걸어 준다', eff:{bond:3,mental:1}, res:'아이가 까르르 웃으며 품에 안깁니다. 애착이 깊어졌어요.'},
+         {t:'조기교육 교재를 사 준다 (30만)', cost:300000, eff:{study:1.5,bond:0.5}, res:'그림책을 넘기며 옹알이를 따라 합니다. 호기심이 자랍니다.'},
+         {t:'영상을 남겨 둔다', eff:{bond:1,mental:0.5}, res:'첫 걸음의 순간을 오래 간직할 수 있게 되었습니다.'}]},
+  {id:'pickyeater', stages:['baby'], title:'🥦 편식하는 아이', body:'아이가 채소를 잘 안 먹으려 합니다.',
+   opts:[{t:'캐릭터 접시로 재밌게 차려 준다', eff:{bond:2,mental:1}, res:'냠냠! 접시 위 기차가 되어 채소가 사라졌어요.'},
+         {t:'억지로라도 먹인다', eff:{bond:-1,mental:-1,study:0.5}, res:'아이가 울먹였지만 일단 다 먹었습니다.'}]},
+  /* 초등 */
+  {id:'spelling', stages:['elem'], title:'📝 받아쓰기 시험', body:'내일 받아쓰기 시험이 있다며 아이가 걱정합니다.',
+   opts:[{t:'함께 단어장을 만든다', eff:{study:2,bond:2}, res:'받아쓰기 100점! 아이가 칭찬받고 싶어 더 열심히 합니다.'},
+         {t:'학원 특강을 신청한다 (50만)', cost:500000, eff:{study:3.5,bond:0.5,mental:-0.5}, res:'전문 선생님의 꿀팁을 듣고 자신감이 붙었습니다.'},
+         {t:'알아서 하게 둔다', eff:{study:-0.5,bond:-0.5}, res:'혼자 연습하다 틀린 글자도 있어 조금 속상해했습니다.'}]},
+  {id:'art_contest', stages:['elem','mid'], title:'🎨 미술 대회', body:'아이가 미술 대회 참가 권유를 받았습니다.',
+   opts:[{t:'준비하고 작품을 응원한다', eff:{art:3,bond:1.5,mental:1,artPrize:1}, res:'아이가 밤새 그림을 완성했습니다. 결과 발표가 기대됩니다.'},
+         {t:'전문 미술 학원을 보낸다 (100만)', cost:1000000, eff:{art:5,bond:0.5,mental:1}, res:'전문 지도로 그림 실력이 눈에 띄게 늘었습니다.'},
+         {t:'공부에 집중하라고 한다', eff:{study:1.5,art:-1,bond:-1}, res:'아이는 아쉬워하면서도 수긍했습니다.'}]},
+  {id:'friend_fight', stages:['elem'], title:'😢 친구와 다툼', body:'친구와 싸우고 울면서 집에 돌아왔습니다.',
+   opts:[{t:'이야기를 들어 주고 함께 푼다', eff:{bond:3,mental:2}, res:'아이의 마음이 한결 풀렸습니다. 대화로 푸는 법을 배웠어요.'},
+         {t:'간식을 들고 화해하라고 보낸다', eff:{bond:1.5,mental:1,biz:0.5}, res:'아이가 먼저 손을 내밀고 친구와 다시 친해졌습니다.'}]},
+  /* 중등 */
+  {id:'puberty', stages:['mid'], title:'⚡ 사춘기 반항', body:'요즘 문을 닫고 말을 잘 안 합니다. 어떻게 할까요?',
+   opts:[{t:'노크하고 조용히 대화한다', eff:{bond:4,mental:2}, res:'아이가 조금씩 마음을 열었습니다. 경계가 낮아졌어요.'},
+         {t:'폰을 뺏고 규칙을 엄하게', eff:{bond:-3,study:1.5,mental:-1}, res:'짜증이 늘었지만 규칙은 지키기 시작했습니다.'},
+         {t:'좋아하는 아이돌 콘서트 티켓 선물 (100만)', cost:1000000, eff:{bond:5,mental:2}, res:'“진짜 최고야!” 역대급 화해가 이뤄졌습니다.'}]},
+  {id:'midterm', stages:['mid'], title:'📖 중간고사 기간', body:'중간고사가 다가옵니다. 성적이 걱정됩니다.',
+   opts:[{t:'매일 밤 옆에서 문제집을 함께 풀어 준다', eff:{study:2.5,bond:2.5,mental:-0.5}, res:'함께 공부한 시간이 성적과 자존감을 모두 올렸습니다.'},
+         {t:'과외 선생님을 붙인다 (100만)', cost:1000000, eff:{study:4,bond:0.5,mental:-1}, res:'과외 효과가 확실했습니다. 다만 아이가 조금 지쳐 보입니다.'},
+         {t:'스스로의 방법을 믿어 본다', eff:{study:0.5,mental:1}, res:'아이가 자기만의 루틴을 만들어 갑니다.'}]},
+  {id:'game_addict', stages:['mid'], title:'🎮 게임에 빠진 아이', body:'새벽까지 게임을 하는 모습을 발견했습니다.',
+   opts:[{t:'함께 게임을 해 보며 대화한다', eff:{bond:3,biz:1,study:-0.5}, res:'아이가 신기해하며 조절 기준을 같이 정했어요.'},
+         {t:'시간 제한 앱을 설치한다', eff:{study:1.5,bond:-1,mental:-1}, res:'화내긴 했지만 수면 시간이 돌아왔습니다.'},
+         {t:'게임 개발을 진로로 함께 연구한다', eff:{biz:3,study:1,bond:1.5}, res:'호기심이 재능으로! 나만의 게임을 만들기 시작했습니다.'}]},
+  /* 고등 */
+  {id:'mock_exam', stages:['high'], title:'📊 모의고사 성적표', body:'모의고사 성적이 나왔습니다. 아이가 결과를 들고 조마조마합니다.',
+   opts:[{t:'약점을 같이 분석하고 응원한다', eff:{study:2.5,bond:2,mental:1.5}, res:'아이가 “다음엔 더 잘할 수 있을 것 같아요!”라고 말했습니다.'},
+         {t:'유명 학원 통학 특강 (150만)', cost:1500000, eff:{study:4.5,mental:-1,bond:0.5}, res:'상위권 반에 들어가면서 성적이 크게 올랐습니다.'},
+         {t:'결과를 야단친다', eff:{study:0.5,bond:-2,mental:-1.5}, res:'아이가 방에 틀어박혔습니다. 마음의 상처가 남았어요.'}]},
+  {id:'exam_eve', stages:['high'], title:'🕯️ 수능 전야', body:'내일이 수능입니다. 아이가 밤에 잠을 못 이루고 있습니다.',
+   opts:[{t:'따뜻한 차를 건네고 “괜찮아”라고 말한다', eff:{mental:3,bond:2.5,study:0.5}, res:'아이가 안정을 되찾고 잠이 들었습니다. 최선을 다하고 돌아왔어요.'},
+         {t:'마지막 벼락치기를 같이 한다', eff:{study:2.5,mental:-1,bond:1}, res:'머리에 쥐가 났지만 마지막 정리가 도움이 됐습니다.'},
+         {t:'급한 대형 교열·논술 강사 특강 (200만)', cost:2000000, eff:{study:4,mental:0.5}, res:'벼락같은 특강으로 핵심이 정리됐습니다.'}]},
+  {id:'career_choice', stages:['high'], title:'🧭 진로 고민', body:'아이가 어떤 길로 가야 할지 진지하게 상담을 요청했습니다.',
+   opts:[{t:'아이의 적성과 꿈을 함께 정리한다', eff:{mental:2,bond:2,biz:1.5,study:1}, res:'아이의 눈빛이 달라졌습니다. 스스로 목표를 정했어요.'},
+         {t:'집안이 원하는 전문직을 권한다', eff:{study:2,bond:-1,biz:1}, res:'아이는 따르기로 했지만 마음 한켠이 쓰린 듯합니다.'},
+         {t:'전문 컨설턴트 상담 (100만)', cost:1000000, eff:{study:2,biz:2,mental:1}, res:'객관적인 분석으로 진로가 또렷해졌습니다.'}]},
+  /* 성인 */
+  {id:'univ_enter', stages:['adult'], title:'🎓 대학 입학', body:'아이가 대학 입학을 앞두고 있습니다. 새로운 출발을 어떻게 축하해 줄까요?',
+   opts:[{t:'가족 식사를 차리고 함께 축하한다', eff:{bond:3,mental:2}, res:'가족 모두가 한자리에 모여 기쁨을 나눴습니다.'},
+         {t:'새 노트북과 책상을 사 준다 (200만)', cost:2000000, eff:{study:2,bond:2}, res:'아이가 “대학 가서 열심히 공부할게요!”라고 다짐했습니다.'}]},
+  {id:'startup', stages:['adult'], title:'🚀 자녀의 창업 도전', body:'아이가 창업을 해 보고 싶다고 합니다. 어떻게 할까요?',
+   opts:[{t:'창업 자금 1억을 지원한다', cost:100000000, eff:{biz:6,mental:1,bond:1.5}, res:'아이가 감사의 눈물을 보이며 사업계획서를 완성했습니다. 경영 경험이 크게 쌓였어요.'},
+         {t:'취업 준비를 먼저 하도록 돕는다', eff:{study:2,bond:1,mental:1}, res:'아이는 조금 아쉬워하면서도 차근차근 준비를 시작했습니다.'},
+         {t:'스스로 결정하게 두고 응원한다', eff:{biz:2,mental:2,bond:0.5}, res:'아이가 작은 가게부터 직접 뛰어보며 세상을 배웁니다.'}]},
+  {id:'debut', stages:['adult'], title:'🌟 아티스트 데뷔', body:'아이가 대중 앞에 서기 위한 오디션·전시를 준비하고 있습니다.',
+   opts:[{t:'제작·전시 비용을 후원한다 (500만)', cost:5000000, eff:{art:5,mental:1,bond:2,artPrize:1}, res:'공연이 성공리에 끝났습니다! 아이의 이름이 사람들에게 알려지기 시작했어요.'},
+         {t:'응원하며 포트폴리오 제작을 돕는다', eff:{art:2,bond:2,mental:1}, res:'함께 밤새 포트폴리오를 다듬었습니다. 성실함이 빛났어요.'}]}
+];
+function v19KidEventDef(id){ for(var i=0;i<V19_KID_EVENTS.length;i++) if(V19_KID_EVENTS[i].id===id) return V19_KID_EVENTS[i]; return null; }
+
+/* ---------------- 연인·배우자 데이트 코스 / 선물 ---------------- */
+var V19_DATE_COURSES=[
+  {id:'small_food', name:'소박한 맛집', icon:'🍜', cost:40000, love:6, happy:5, fit:{homey:1.6,luxury:0.5,career:1.0,artsy:1.0,celebrity:0.9},
+   note:'동네 맛집에서 따뜻한 한 끼'},
+  {id:'sens_cafe', name:'감성 카페·전시', icon:'☕', cost:80000, love:7, happy:6, fit:{homey:1.1,luxury:0.8,career:0.8,artsy:1.8,celebrity:1.2},
+   note:'분위기 좋은 카페에서 수다'},
+  {id:'hocance', name:'호캉스·파인다이닝', icon:'🍾', cost:800000, love:12, happy:12, fit:{homey:0.8,luxury:1.8,career:1.1,artsy:1.2,celebrity:1.5},
+   note:'호텔 스위트에서 특별한 하루'},
+  {id:'lux_trip', name:'해외 럭셔리 여행', icon:'✈️', cost:12000000, love:18, happy:20, fit:{homey:1.0,luxury:2.0,career:1.1,artsy:1.5,celebrity:1.8},
+   note:'몰디브·파리 3박 4일'}
+];
+function v19DateDef(id){ for(var i=0;i<V19_DATE_COURSES.length;i++) if(V19_DATE_COURSES[i].id===id) return V19_DATE_COURSES[i]; return V19_DATE_COURSES[0]; }
+
+var V19_GIFTS=[
+  {id:'flower', name:'꽃다발·향수', icon:'💐', price:300000, love:6, fit:{homey:1.3,luxury:0.8,career:1.0,artsy:1.7,celebrity:1.2}},
+  {id:'bag', name:'명품 백', icon:'👜', price:8000000, love:13, fit:{homey:0.7,luxury:1.9,career:1.0,artsy:1.2,celebrity:1.6}, rep:0},
+  {id:'watch', name:'럭셔리 시계', icon:'⌚', price:50000000, love:18, fit:{homey:0.7,luxury:2.0,career:1.2,artsy:1.0,celebrity:1.5}, rep:1},
+  {id:'foreigncar', name:'외제차', icon:'🚙', price:150000000, love:26, fit:{homey:0.6,luxury:2.1,career:1.2,artsy:1.0,celebrity:1.8}, rep:3},
+  {id:'estate', name:'부동산 (집 한 채)', icon:'🏢', price:1000000000, love:40, fit:{homey:1.6,luxury:1.6,career:1.1,artsy:1.0,celebrity:1.4}, rep:4}
+];
+function v19GiftDef(id){ for(var i=0;i<V19_GIFTS.length;i++) if(V19_GIFTS[i].id===id) return V19_GIFTS[i]; return V19_GIFTS[0]; }
+
+/* ---------------- 초호화 컬렉션 (차고·격납고) ---------------- */
+var V19_COLL=[
+  {id:'super_ferrari', cat:'supercar', catName:'슈퍼카', name:'페라리 SF90 XX', icon:'🏎️', price:900000000, upkeep:2200000,
+   buff:{rep:2,net:2,charm:8,sns:3000}, vol:0.025, drift:0.003, desc:'950마력 플러그인 하이브리드 슈퍼카'},
+  {id:'super_lambo', cat:'supercar', catName:'슈퍼카', name:'람보르기니 레부엘토', icon:'🏎️', price:1200000000, upkeep:2800000,
+   buff:{rep:3,net:2,charm:10,sns:4000}, vol:0.028, drift:0.004, desc:'V12 자연흡기 괴물 · 도심의 주인공'},
+  {id:'hyper_bugatti', cat:'hypercar', catName:'한정판 하이퍼카', name:'부가티 투르비옹', icon:'🔥', price:8000000000, upkeep:12000000,
+   buff:{rep:8,net:5,charm:22,sns:20000}, vol:0.055, drift:0.009, rare:true, desc:'전 세계 250대 한정 · 희소 프리미엄'},
+  {id:'hyper_koenigsegg', cat:'hypercar', catName:'한정판 하이퍼카', name:'코닉세그 제스코', icon:'⚡', price:12000000000, upkeep:16000000,
+   buff:{rep:10,net:6,charm:26,sns:26000}, vol:0.060, drift:0.010, rare:true, desc:'0→400km/h 22초 · 경매 시세 요동'},
+  {id:'yacht_62', cat:'yacht', catName:'럭셔리 요트', name:'산로렌조 62m 요트', icon:'🛥️', price:15000000000, upkeep:40000000,
+   buff:{rep:9,net:8,charm:18,sns:15000}, vol:0.018, drift:0.002, desc:'지중해 크루징 · 승무원 12명'},
+  {id:'yacht_mega', cat:'yacht', catName:'럭셔리 요트', name:'110m 메가요트', icon:'⛴️', price:80000000000, upkeep:220000000,
+   buff:{rep:24,net:18,charm:40,sns:60000}, vol:0.022, drift:0.003, desc:'헬기 착륙장·수영장·영화관을 갖춘 바다 위의 성'},
+  {id:'jet_g800', cat:'jet', catName:'전용기', name:'걸프스트림 G800', icon:'🛩️', price:9000000000, upkeep:25000000,
+   buff:{rep:8,net:7,charm:16,sns:12000}, vol:0.015, drift:0.002, desc:'대륙을 넘나드는 초장거리 프라이빗 제트'},
+  {id:'jet_bbj', cat:'jet', catName:'전용기', name:'보잉 BBJ 737', icon:'✈️', price:60000000000, upkeep:160000000,
+   buff:{rep:20,net:15,charm:34,sns:50000}, vol:0.018, drift:0.002, desc:'기내 샤워룸·스위트를 갖춘 하늘의 대저택'}
+];
+function v19CollDef(id){ for(var i=0;i<V19_COLL.length;i++) if(V19_COLL[i].id===id) return V19_COLL[i]; return null; }
+
+/* ---------------- 경매 · 명품 · 미술품 ---------------- */
+var V19_ART=[
+  {id:'art_hockney', cat:'명화', name:'데이비드 호크니 《수영장》', icon:'🖼️', base:30000000000, vol:0.08, drift:0.005, forge:0.10, upkeep:5000000,
+   buff:{rep:14,charm:12,sns:20000}, desc:'현대미술 블루칩 · 전시 대여 문의 꾸준'},
+  {id:'art_vangogh', cat:'명화', name:'빈센트 반 고흐 《정오의 휴식》', icon:'🌻', base:120000000000, vol:0.10, drift:0.006, forge:0.14, upkeep:12000000,
+   buff:{rep:26,charm:20,sns:40000}, desc:'세계구급 명화 · 미술관 대여 가치'},
+  {id:'watch_rm', cat:'희귀 시계', name:'리차드 밀 RM 52-01', icon:'⌚', base:2500000000, vol:0.05, drift:0.004, forge:0.07, upkeep:300000,
+   buff:{rep:4,charm:8,sns:5000}, desc:'고도 제한 수제 시계 · 컬렉터 인기'},
+  {id:'watch_patek', cat:'희귀 시계', name:'파텍필립 노틸러스 5711', icon:'⌚', base:800000000, vol:0.04, drift:0.003, forge:0.10, upkeep:100000,
+   buff:{rep:2,charm:5,sns:2000}, desc:'단종 이후 시세가 더 오른 그 시계'},
+  {id:'wine_drc', cat:'빈티지 와인', name:'로마네 콩티 1945', icon:'🍷', base:600000000, vol:0.07, drift:0.005, forge:0.18, upkeep:50000,
+   buff:{rep:1,charm:3,sns:1000}, desc:'세계에서 가장 비싼 와인 중 하나'},
+  {id:'wine_lafite', cat:'빈티지 와인', name:'샤토 라피트 1982 (12병)', icon:'🍇', base:150000000, vol:0.05, drift:0.003, forge:0.12, upkeep:20000,
+   buff:{rep:1,charm:2,sns:500}, desc:'투자 와인의 대명사'}
+];
+function v19ArtDef(id){ for(var i=0;i<V19_ART.length;i++) if(V19_ART[i].id===id) return V19_ART[i]; return null; }
+function v19ItemDef(id){ return v19CollDef(id)||v19ArtDef(id); }
+var V19_AUC_PERIOD=15;
+var V19_AUC_TRIES=4;
+var V19_AUC_BIDS=[1.00,1.12,1.28,1.45];
+
+/* ---------------- 자선재단 · 장학회 ---------------- */
+var V19_DONATIONS=[
+  {amt:100000000, name:'1억 기부', rep:2, net:1, pol:1},
+  {amt:1000000000, name:'10억 기부', rep:5, net:2, pol:3},
+  {amt:10000000000, name:'100억 기부', rep:10, net:4, pol:6}
+];
+var V19_CHARITY=[
+  {lv:1, name:'작은 장학회', icon:'🎓', setup:5000000000, monthly:100000000, tax:0.03, rep:3, net:1, pol:1,
+   repMonthly:1, netMonthly:1, scholarships:10,
+   desc:'지역 인재 장학금 · 세액공제 3% · 매달 인지도 +1'},
+  {lv:2, name:'자선재단', icon:'🏛️', setup:50000000000, monthly:800000000, tax:0.06, rep:8, net:2, pol:3,
+   repMonthly:2, netMonthly:2, scholarships:60,
+   desc:'종합 자선재단 · 세액공제 6% · 여론·정치·인맥 상승'},
+  {lv:3, name:'글로벌 메세나 재단', icon:'🌍', setup:300000000000, monthly:4000000000, tax:0.10, rep:18, net:4, pol:6,
+   repMonthly:4, netMonthly:3, scholarships:240,
+   desc:'세계급 예술·교육 후원 · 세액공제 10% · 명예 칭호'}
+];
+function v19CharityDef(lv){ for(var i=0;i<V19_CHARITY.length;i++) if(V19_CHARITY[i].lv===num(lv)) return V19_CHARITY[i]; return null; }
+
+/* ---------------- 명예 칭호 ---------------- */
+var V19_TITLES=[
+  {id:'sharing1', name:'나눔의 손길', icon:'🤝', desc:'첫 기부 또는 장학회 설립', rep:3},
+  {id:'noblesse', name:'대한민국 노블레스', icon:'👑', desc:'자선재단 이상 설립 또는 누적 1,000억 기부', rep:15},
+  {id:'mesena', name:'메세나의 거장', icon:'🎖️', desc:'글로벌 메세나 재단 설립', rep:25},
+  {id:'super3', name:'슈퍼카 컬렉터', icon:'🏎️', desc:'슈퍼카·하이퍼카 3대 이상 보유', rep:8},
+  {id:'jet1', name:'하늘의 지배자', icon:'🛩️', desc:'전용기 보유', rep:10},
+  {id:'sea1', name:'바다의 황제', icon:'🛥️', desc:'메가요트 보유', rep:12},
+  {id:'art3', name:'미술품 컬렉터', icon:'🖼️', desc:'진품 미술품·명품 3점 이상 소장', rep:10}
+];
+function v19TitleDef(id){ for(var i=0;i<V19_TITLES.length;i++) if(V19_TITLES[i].id===id) return V19_TITLES[i]; return null; }
+
+/* ---------------- 친구·인맥 ---------------- */
+var V19_FRIENDS=[
+  {id:'minsu', name:'민수', emoji:'🍻', role:'절친', trust:65, desc:'중학교 동창 · 의리파'},
+  {id:'junho', name:'준호', emoji:'⛳', role:'골프 동반', trust:50, desc:'거래처 임원 · 골프 마니아'},
+  {id:'seojin', name:'서진', emoji:'📈', role:'투자 정보통', trust:45, desc:'증권사 출신 · 정보가 빠릅니다'},
+  {id:'hyunwoo', name:'현우', emoji:'🏢', role:'사업 파트너', trust:40, desc:'건설·부동산 인맥'}
+];
+function v19FriendDef(id){ for(var i=0;i<V19_FRIENDS.length;i++) if(V19_FRIENDS[i].id===id) return V19_FRIENDS[i]; return V19_FRIENDS[0]; }
+
+var V19_MEETS={
+  drink:[
+    '오랜만에 한잔, 그동안 쌓인 얘기를 다 쏟아냈습니다.',
+    '곱창집에서 소주 세 병 — 웃음이 끊이지 않았습니다.',
+    '포차에서 새벽까지 수다. 스트레스가 사라졌어요.'
+  ],
+  golf:[
+    '전반 43타! 페어웨이를 가르는 드라이버에 모두가 박수를 쳤습니다.',
+    '라운딩 후 클럽하우스에서 사업 이야기가 자연스럽게 오갔습니다.',
+    '홀인원은 아니지만 버디 두 개 — 기분 좋은 라운딩이었습니다.'
+  ],
+  trip:[
+    '제주도 3박 4일 — 바다와 맛집을 다 즐기고 돌아왔습니다.',
+    '가고시마 온천 여행. 온천과 스시가 완벽했습니다.',
+    '우정 여행 최고! 평생 기억에 남을 추억이 생겼어요.'
+  ]
+};
+
+var V19_TIPS=[
+  {id:'bio', legit:true, title:'💊 바이오 신약 임상 3상', body:'“…식약처 승인 초읽기래. 지금 들어가면 2배는 본다니까?”'},
+  {id:'ai', legit:true, title:'🤖 AI 반도체 2차 벤더', body:'“…대기업 수주가 확정 났대. 아직 공시 전이야.”'},
+  {id:'office', legit:true, title:'🏢 강남 소형 오피스텔 급매', body:'“…시세보다 20% 싸게 나왔어. 6개월만 들고 있으면 오른다니까.”'},
+  {id:'game', legit:true, title:'🎮 신생 게임사 상장 추진', body:'“…히트작 나와서 상장 준비 중이야. 지금이 마지막 기회라며?”'},
+  {id:'fund', legit:false, title:'📉 해외 펀드 원금 3배 보장', body:'“…내가 아는 지인이 굴리는데 원금 3배 보장이라니까. 웃돈 주고 들어가는 사람도 있어.”'},
+  {id:'room', legit:false, title:'📱 리딩방 VIP 종목', body:'“…리딩방 방장이 이번 주 무조건 간다고 했어. 나도 노후자금 다 넣었다니까.”'},
+  {id:'mining', legit:false, title:'⛏️ 테더 채굴기 투자', body:'“…컨테이너로 채굴기 돌리면 한 달에 20%가 나와. 주소만 주면 바로 돌려준대.”'},
+  {id:'coin', legit:false, title:'🚀 무명 코인 상장 빅뉴스', body:'“…거래소 상장 확정됐대. 이번에 못 타면 평생 후회한다니까?”'}
+];
+function v19TipDef(id){ for(var i=0;i<V19_TIPS.length;i++) if(V19_TIPS[i].id===id) return V19_TIPS[i]; return V19_TIPS[0]; }
+
+/* =========================================================================
    STATE
    ========================================================================= */
 var S=null;
@@ -2498,6 +2735,7 @@ function newState(g){
   }
   s.mp=mpDefault();
   s.dg=v15DgFix(null); s.v15=v15StateFix(null); s.v17=v17StateFix(null);
+  s.v19=(typeof v19StateFix==='function')?v19StateFix(null, 0):null;
   s.news=[{t:0, txt:'만 '+age+'세 · 통장 '+short(g.wealth.cash)+'원. 이제 내 인생은 내가 꾸린다.', tone:'info'}];
   attachCar(s);
   return s;
@@ -2616,6 +2854,8 @@ function migrate(o){
     if(!k.sex) k.sex=(i%2===1)?'f':'m';
     if(!k.name) k.name=genKidName(k.sex);
   });
+  if(typeof v19NormKids==='function') v19NormKids(s);
+  if(typeof v19NormState==='function') v19NormState(s);
   return s;
 }
 
@@ -2666,7 +2906,7 @@ function charmBonus(){ var c=activeCar(); return c?Math.round(num(c.charm)*8)/10
 function appealScore(){ return Math.round(clamp(lookScore()+charmBonus(),0,120)); }
 function homeValue(){ return S.home.type==='own'? num(S.home.value) : num(S.home.dep); }
 function debtTotal(){ return Math.round(sum(S.loans,function(l){ return num(l.bal); })); }
-function netWorth(){ return Math.round(num(S.cash)+stockValue()+coinValue()+depositValue()+propValue()+bizValue()+famBizValue()+carValue()+homeValue()+corpValue()+hqValue()+luxValue()+osValue()-debtTotal()); }
+function netWorth(){ return Math.round(num(S.cash)+stockValue()+coinValue()+depositValue()+propValue()+bizValue()+famBizValue()+carValue()+homeValue()+corpValue()+hqValue()+luxValue()+osValue()+((typeof v19AssetValue==='function')?v19AssetValue():0)-debtTotal()); }
 function liquid(){ return Math.round(num(S.cash)+depositValue()*0.97); }
 function px(c){ return num(S.px&&S.px[c], (stockDef(c)||{}).p); }
 function cpx(c){ return num(S.cpx&&S.cpx[c], (coinDef(c)||{}).p); }
@@ -2686,7 +2926,7 @@ function kidCost(k){
 }
 function selfKids(){ return (S.family.kids||[]).filter(function(k){ return k.custody!=='spouse'; }); }
 function awayKids(){ return (S.family.kids||[]).filter(function(k){ return k.custody==='spouse'; }); }
-function kidsCost(){ return sum(selfKids(),kidCost); }
+function kidsCost(){ return sum(selfKids(),function(k){ return kidCost(k)+((typeof v19KidExtraCost==='function')?v19KidExtraCost(k):0); }); }
 /* 이혼 후 배우자 양육 자녀에게 보내는 양육비 (양육비의 60%) */
 function childSupport(){ return Math.round(sum(awayKids(),function(k){ return kidCost(k)*0.6; })); }
 function loanDue(l){
@@ -2782,6 +3022,8 @@ function bizPnL(b,actual){
     var synB=v16SpouseSynergy();
     if(synB&&num(synB.bizMult,1)!==1) net=net*num(synB.bizMult,1);
   }
+  /* v1.9 — 경영인 후계자 트랙 승계 보너스 */
+  if(typeof v19BizBonusMult==='function'){ var v19hb=v19BizBonusMult(b); if(v19hb!==1) net=net*v19hb; }
   return {eco:eco, n:n, staff:staff, staffEff:staffEff, need:need, cap:cap, capMax:capMax,
     season:season, market:market, rating:clamp(num(b.rating,4.3),2,5), hp:clamp(num(b.hp,100),40,100),
     exMult:exMult, rndMult:rndMult, promo:promo, rnd:rndLv, byBranch:branchRevMult(n),
@@ -2869,6 +3111,7 @@ function flow(actual){
   if(principal>0) out.push({id:'prin',k:'대출 원금 상환',v:Math.round(principal),tag:'금융'});
   /* v1.7 — 본사 운영비·인건비 / 해외 지사 / 킹메이커 / 초고가 자산 */
   if(typeof v17Flow==='function') v17Flow(inc,out);
+  if(typeof v19Flow==='function') v19Flow(inc,out);
 
   var inTot=sum(inc,function(x){return x.v;}), outTot=sum(out,function(x){return x.v;});
   return {inc:inc, out:out, inTot:inTot, outTot:outTot, net:inTot-outTot};
@@ -2924,6 +3167,7 @@ function advanceDay(n){
   }
   if(typeof v15QueueEmergency==='function') queueSheet(v15QueueEmergency);
   if(typeof v17QueueNegotiation==='function') queueSheet(v17QueueNegotiation);
+  if(typeof v19QueueEvent==='function') v19QueueEvent();
 }
 function endOfDay(){
   var h=S.health;
@@ -3097,6 +3341,8 @@ function settleMonth(){
     }
   }
   S.family.kids.forEach(function(kk){ kk.age=num(kk.age)+1/12; });
+  /* v1.9 — 자녀 교육 성장·이벤트 / 연인·친구 관계 / 컬렉션·자선재단 */
+  if(typeof v19MonthlyTick==='function') v19MonthlyTick();
   /* v1.6 — 결혼 성향별 패시브 월간 정산 */
   if(typeof v16MonthlyTick==='function') v16MonthlyTick();
   /* v1.7 — 본사 사기·해외 지사·킹메이커 정산 */
@@ -4309,6 +4555,7 @@ ACT.tryKid=function(){
     var sex=chance(0.5)?'m':'f';
     S.family.kids.push({age:0,custody:'self',sex:sex,name:genKidName(sex)});
     var lk=S.family.kids[S.family.kids.length-1];
+    if(typeof v19EnsureKid==='function') v19EnsureKid(lk, num(S.day,0));
     news('아이가 태어났습니다 — '+(sex==='f'?'딸':'아들')+' '+lk.name+' · 양육비 시작','good');
   }
   else news('이번에는 소식이 없었습니다','info');
@@ -4731,6 +4978,7 @@ function pageHome(){
   h+='<span class="tag '+(num(S.credit)>=700?'em':num(S.credit)>=550?'gold':'red')+'">신용 '+Math.round(S.credit)+'</span>';
   h+='<span class="tag">'+(activeCar()?'🔑 '+esc(activeCar().name):'🚶 뚜벅이')+'</span>';
   av.accs.forEach(function(a){ h+='<span class="tag'+(a.lux?' gold':'')+'" title="'+esc(a.label)+'">'+a.icon+'</span>'; });
+  if(typeof v19HeroTags==='function') h+=v19HeroTags();
   h+='</div>';
   h+='<div class="hero-date">'+c.y+'년 '+c.m+'월 '+c.d+'일 <span>/ 20일</span></div>';
   h+='</div></div>';
@@ -4740,6 +4988,8 @@ function pageHome(){
 
   /* 재무 요약 */
   h+=moneyCard();
+  /* v1.9 — 📌 진행 중 요약 (학업·결재·교전·지분·사업) */
+  if(typeof v19NowStrip==='function') h+=v19NowStrip();
 
   /* v1.5 — 당근 장터 · 재계 대결 · 현안 결재함 + 오늘의 한 컷 */
   if(typeof v15HomeStrip==='function') h+=v15HomeStrip();
@@ -4818,7 +5068,7 @@ function pageWork(){
   var sub=subOf('work','job');
   var ic=(typeof v15IssueCount==='function')?v15IssueCount():0;
   var hp=(typeof hrPromoPendingCount==='function')?hrPromoPendingCount():0;
-  var wchips=[['job','직장'],['find','구직'],['biz','사업'+(ic?' <span class="cnt">'+ic+'</span>':'')],['pol','정치'],['net','인맥'],['rank','재계'],['hq','🏢 본사'+(hp?' <span class="cnt">'+hp+'</span>':'')]];
+  var wchips=[['job','직장'],['find','구직'],['biz','사업'+(ic?' <span class="cnt">📋 '+ic+'</span>':'')],['pol','정치'],['net','인맥'],['rank','재계'],['hq','🏢 본사'+(hp?' <span class="cnt">'+hp+'</span>':'')]];
   var h='<div class="screen">'+chips(wchips,sub,'work');
   if(sub==='job') h+=jobPage();
   else if(sub==='find') h+=findPage();
@@ -5218,7 +5468,7 @@ function datePage(){
     hh+='<div class="item"><div class="body"><div class="t">💝 배우자 용돈</div><div class="d">100만 · 호감 +8</div></div>'+
       '<div class="r"><button class="btn sm" data-act="spouseAllowance">주기</button></div></div>';
     hh+='<button class="btn full" data-act="go" data-tab="love" data-sub="family" style="margin-top:8px">가족 탭 열기</button>';
-    return card('배우자와의 시간','기혼',hh,'💍');
+    return card('배우자와의 시간','기혼',hh,'💍')+((typeof v19LoveCard==='function')?v19LoveCard():'');
   }
   if(!d) return card('데이트','','<div class="empty">먼저 소개팅으로 상대를 만나세요.</div>'+
     '<button class="btn pri full" data-act="go" data-tab="love" data-sub="match">소개팅 하러 가기</button>','🍷');
@@ -5241,7 +5491,7 @@ function datePage(){
   if(num(d.love)>=70) h+='<button class="btn gold full" data-act="propose" style="margin-top:8px">💍 결혼하기 (3,000만)</button>';
   else h+='<div class="note" style="margin-top:8px"><span class="ic">♥</span><div>호감도 70 이상이면 결혼할 수 있습니다. 성향에 맞는 데이트·톡·옷 선물로 호감도를 올리세요.</div></div>';
   h+='<button class="btn danger full" data-act="breakup" style="margin-top:8px">💔 관계 끝내기 (이별)</button>';
-  return card('데이트',esc(d.name)+' ♥'+Math.round(num(d.love)),h,'🍷');
+  return card('데이트',esc(d.name)+' ♥'+Math.round(num(d.love)),h,'🍷')+((typeof v19LoveCard==='function')?v19LoveCard():'');
 }
 function lookPage(){
   var g=lookGradeNow(), av=avatarInfo(), h='';
@@ -5302,7 +5552,7 @@ function familyPage(){
   if(S.military==='미필') h+='<button class="btn full" data-act="enlist" style="margin-top:6px">입대하기 (18개월)</button>';
   h+='<div class="divider"></div>';
   h+=row('부모 재력',esc((GACHA.wealth.filter(function(w){return w.id===S.parentWealth;})[0]||{name:'-'}).name));
-  return card('가족·병역','',h,'👨‍👩‍👧')+familyBizCard()+successionCard()+dynastyCard();
+  return card('가족·병역','',h,'👨‍👩‍👧')+((typeof v19LoveCard==='function')?v19LoveCard():'')+((typeof v19KidsCard==='function')?v19KidsCard():'')+familyBizCard()+successionCard()+dynastyCard();
 }
 
 /* ================= 전체 ================= */
@@ -6375,7 +6625,7 @@ function netPage(){
   });
   h+='<div class="note" style="margin-top:8px"><span class="ic">📞</span><div>전화·연락처에서 <b>민수·직장 동료·부동산 소장</b>과 교류해도 인맥이 +1 오릅니다. 정치에 당선되면 인지도가 크게 오르고, 재임 중에는 매달 조금씩 더 오릅니다.</div></div>';
   h+='<button class="btn slate full" data-act="go" data-tab="work" data-sub="pol" style="margin-top:8px">🏛️ 정치 출마 화면으로</button>';
-  return card('인맥 · 인지도','정치의 전제 조건',h,'🤝');
+  return card('인맥 · 인지도','정치의 전제 조건',h,'🤝')+((typeof v19FriendCard==='function')?v19FriendCard():'');
 }
 
 /* =========================================================================
@@ -6529,6 +6779,7 @@ function inheritTaxOf(estate){
     else { tax=base*0.40-160000000; rate=40; }
     tax=Math.max(0,Math.round(tax));
   }
+  if(tax>0&&typeof v19TaxReliefPct==='function'){ var v19rp=v19TaxReliefPct(); if(v19rp>0) tax=Math.round(tax*(1-v19rp)); }
   return {base:base, tax:tax, rate:rate, deduct:deduct};
 }
 function keptAssetValue(){ return Math.round(homeValue()+carValue()+bizValue()+famBizValue()+corpValue()+propValue()); }
@@ -6575,7 +6826,8 @@ ACT.sheetNextGen=function(){
   ks.forEach(function(k,i){
     var rdy=kidAdultDays(k)<=0;
     h+='<div class="item"><div class="body"><div class="t">'+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||('자녀'+(i+1)))+'</div>'+
-      '<div class="d">만 '+kidAgeDisp(k)+'세 · '+(rdy?'성인 — 승계 가능':'만 18세까지 '+kidAdultDays(k)+'일 남음')+'</div></div>'+
+      '<div class="d">만 '+kidAgeDisp(k)+'세 · '+(rdy?'성인 — 승계 가능':'만 18세까지 '+kidAdultDays(k)+'일 남음')+'</div>'+
+      ((typeof v19KidPreviewLine==='function')?('<div class="d">🎓 '+v19KidPreviewLine(k)+'</div>'):'')+'</div>'+
       '<div class="r">'+(rdy
         ?'<button class="btn sm gold" data-act="nextGen" data-i="'+i+'">승계</button>'
         :'<button class="btn sm" data-act="heirGrow" data-i="'+i+'">성인까지</button>')+'</div></div>';
@@ -6654,6 +6906,7 @@ ACT.nextGen=function(el){
   ns.ledger=[]; ns.hist=[]; ns.news=[]; ns.ach=[];
   ns.stat={income:0,expense:0,earned:0,worked:0,best:0};
   ns.pendingReceipt=null; ns.offer=null;
+  if(typeof v19ApplyHeirOutcome==='function'&&k.eduStarted) v19ApplyHeirOutcome(ns, k, old);
   S=ns; resetAP();
   news('가문 '+ns.gen+'대째 — '+heirName+' (만 '+heirAge+'세) 시작','good');
   news(old.name+' → '+heirName+' 승계 · 상속세 '+short(e.tax)+'원 · 승계 재산 '+short(e.heirNet)+'원','info');
@@ -6663,6 +6916,7 @@ ACT.nextGen=function(el){
   h+=row('상속세 ('+(e.tax>0?e.rate+'%':'공제 내')+')',e.tax>0?('-'+wonShort(e.tax)):'0원',e.tax>0?'neg':'');
   h+=row('승계 재산',wonShort(e.heirNet),'pos');
   h+=row('학벌',esc(ns.edu.univ));
+  if(typeof v19HeirResultRows==='function') h+=v19HeirResultRows(ns);
   h+=row('외모',lb+'점 · '+lookGradeNow().name);
   h+=row('물려받은 집',esc(ns.home.name));
   h+=row('가업',ns.famBiz?esc(ns.famBiz.name):'없음');
@@ -6704,6 +6958,7 @@ function successionCard(){
   b+=row('예상 상속세 ('+e.rate+'%)',wonShort(e.tax),'neg');
   var heir=heirPick();
   b+=row('승계 후보',esc(heir.name||'자녀')+' · 만 '+kidAgeDisp(heir)+'세'+(kidAdultDays(heir)<=0?' (성인)':' ('+kidAdultDays(heir)+'일 후 성인)'));
+  if(typeof v19HeirPreviewHtml==='function') b+=v19HeirPreviewHtml(heir);
   b+='<button class="btn slate full" data-act="sheetNextGen" style="margin-top:8px">🧬 2세에게 물려주기</button>';
   return card('2세 세대교체',(num(S.gen,1)+1)+'대째',b,'🧬');
 }
@@ -7144,7 +7399,7 @@ ACT.doIpo=function(el){
 function openOpSheet(b,isFam){
   var eco=bizEcon(b), p=bizPnL(b,false); if(!eco||!p) return;
   var bid=opBidOf(b);
-  var h='<h3>'+esc(plainName(b))+(p.n>1?' <span class="tag gold">'+p.n+'호점</span>':'')+(b.ipo?' <span class="tag blue">상장</span>':'')+'</h3>';
+  var h='<h3>'+esc(plainName(b))+(p.n>1?' <span class="tag gold">'+p.n+'호점</span>':'')+(b.ipo?' <span class="tag blue">📈 상장사</span>':'')+'</h3>';
   h+='<p class="lead">'+(isFam?'승계받은 가업 — 매달 자동 운영됩니다. ':'')+esc(eco.note||'')+'</p>';
   h+='<div class="stats">'+
      '<div class="stat"><div class="k">월 순익</div><div class="v" style="color:'+(p.net>=0?'var(--pos)':'var(--neg)')+'">'+(p.net>=0?'+':'')+short(p.net)+'</div></div>'+
@@ -7152,9 +7407,12 @@ function openOpSheet(b,isFam){
      '<div class="stat"><div class="k">매장 상태</div><div class="v" style="color:'+(p.hp<75?'var(--neg)':'')+'">'+Math.round(p.hp)+'%</div></div>'+
      '</div>';
   /* 핵심 버튼만 한 줄로 (중복 제거) */
+  var v19ig=(!isFam&&!b.ipo)?ipoGate(b):null;
   h+='<div class="btn-row" style="margin-top:8px">'+
      '<button class="btn sm pri" data-act="sheetHR" data-bid="'+bid+'">👥 직원 관리</button>'+
      (!isFam?'<button class="btn sm" data-act="runBiz">사업장 운영 (1 AP)</button>':'')+
+     (!isFam&&!b.ipo?('<button class="btn sm '+(v19ig&&v19ig.ok?'gold':'')+'" data-act="sheetIPO" data-bid="'+b.id+'">📈 상장'+(v19ig&&v19ig.ok?'':' 조건')+'</button>'):'')+
+     (b.ipo?'<span class="tag blue" style="align-self:center">📈 상장사</span>':'')+
      '<button class="btn sm gold" data-act="sheetSellBiz" data-bid="'+bid+'">💰 매각</button>'+
      (!isFam?'<button class="btn sm danger" data-act="sheetCloseBiz" data-bid="'+b.id+'">폐업</button>':'')+
      '</div>';
@@ -7286,20 +7544,23 @@ ACT.runBiz=function(){
 /* ---------------- 사업 페이지 ---------------- */
 function bizPage(){
   var h='';
+  var v19opN=0; (S.biz||[]).forEach(function(b){ if(!b.sold) v19opN++; }); if(S.famBiz) v19opN++;
   if(typeof v15DockButton==='function') h+=v15DockButton();
   if(S.biz.length){
     S.biz.forEach(function(b){
       if(b.sold) return;
       var p=bizPnL(b,false); if(!p) return;
       var hires=execList(b).length;
+      var ig=(!b.ipo)?ipoGate(b):null; var canIpo=!!(ig&&ig.ok);
       h+='<div class="item"><div class="body"><div class="t">'+p.eco.icon+' '+esc(b.name)+
         '<span class="tag '+(p.net>0?'em':'red')+'">'+(p.net>0?'흑자':'적자')+'</span>'+
-        (b.ipo?'<span class="tag blue">상장</span>':'')+(b.issue?'<span class="tag gold">📋 현안</span>':'')+'</div>'+
+        (b.ipo?'<span class="tag blue">📈 상장사</span>':'')+(canIpo?'<span class="tag gold">📈 상장 가능</span>':'')+(b.issue?'<span class="tag gold">📋 현안</span>':'')+'</div>'+
         '<div class="d">'+(p.n>1?p.n+'호점'+(p.hubTier?'·지역본부 '+p.hubTier+'단계':'')+' · ':'')+'직원 '+b.staff+'명 · 별점 '+num(b.rating,4.3).toFixed(1)+' · R&D Lv.'+p.rnd+(hires?' · 임원 '+hires+'명':'')+' · 사기 '+Math.round(num(b.morale,60))+' · 충성 '+Math.round(p.loyalty)+'</div>'+
         '<div class="d"><b class="'+(p.net>=0?'pos':'neg')+'">월 순익 '+signedWon(p.net)+'</b> · 기업가치 '+short(bizValuePer(b))+'</div></div>'+
         '<div class="r"><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">'+
         '<button class="btn xs pri" data-act="sheetBiz" data-id="'+b.id+'">관리</button>'+
         '<button class="btn xs" data-act="sheetHR" data-bid="'+b.id+'">👥 직원</button>'+
+        (canIpo?'<button class="btn xs gold" data-act="sheetIPO" data-bid="'+b.id+'">📈 상장</button>':'')+
         (b.issue?'<button class="btn xs gold" data-act="sheetBiz" data-id="'+b.id+'">📋 결재</button>':'')+
         '</div></div></div>';
     });
@@ -7334,7 +7595,7 @@ function bizPage(){
       '<div class="r"><button class="btn sm" data-act="openBizSheet" data-id="'+bt.id+'">'+(bt.prof&&!gate.ok?'자격':'창업')+'</button></div></div>';
   });
   h+='<details class="acc"><summary><span class="acc-t">🏪 새 사업체 창업</span><span class="sub">업종 '+BIZ_TYPES.length+'종 · 최소 '+short(minNeed)+'</span></summary><div class="acc-b">'+bh+'</div></details>';
-  return card('사업','창업·운영·확장',h,'🏪');
+  return card('사업','운영 '+v19opN+'곳 · 창업·운영·확장',h,'🏪');
 }
 
 /* ---------------- 재계 순위 + M&A·첩보 ---------------- */
@@ -8650,8 +8911,15 @@ function v15LogList(){
   if(!v.log.length) return '<div class="empty">아직 공작 기록이 없습니다.<br>재계 순위에서 경쟁 기업·친구에게 공작을 펼쳐보세요.</div>';
   var h='<div class="v15-tl">';
   v.log.slice(0,8).forEach(function(x){
+    var ci=(typeof v19CorpIdxInText==='function')?v19CorpIdxInText(x.txt):-1;
+    var btns='';
+    if(ci>=0){
+      btns='<div class="btn-row" style="margin-top:5px">'+
+        '<button class="btn xs" data-act="v19CorpGo" data-i="'+ci+'">🏢 '+esc(CORPS[ci].name)+' 보기</button>'+
+        '<button class="btn xs gold" data-act="v19CorpAttack" data-i="'+ci+'">⚔️ 보복 공작</button></div>';
+    }
     h+='<div class="tl-item '+(x.tone||'info')+'"><span class="tl-dot">'+(x.icon||'•')+'</span>'+
-      '<div class="tl-body"><div class="tl-txt">'+esc(x.txt)+'</div><div class="tl-day">'+dateLabel(num(x.day,0))+'</div></div></div>';
+      '<div class="tl-body"><div class="tl-txt">'+esc(x.txt)+'</div><div class="tl-day">'+dateLabel(num(x.day,0))+'</div>'+btns+'</div></div>';
   });
   return h+'</div>';
 }
@@ -8682,11 +8950,11 @@ function v15HasOverlap(){
   for(var i=0;i<CORPS.length;i++) if(v15Overlap(CORPS[i])) return true;
   return false;
 }
-function v15AiModOf(i){ return clamp(num(((S.v15||{}).aiCap||{})[String(i)],1),0.3,1.7); }
+function v15AiModOf(i){ return clamp(num(((S.v15||{}).aiCap||{})[String(i)],1),0.02,3.0); }
 function v15AiCap(idx){ return Math.round(num(CORPS[idx]&&CORPS[idx].cap)*v15AiModOf(idx)); }
 function v15SetAiMod(i, f){
   var v=v15s(); v.aiCap=v.aiCap||{};
-  v.aiCap[String(i)]=clamp(num(v.aiCap[String(i)],1)*f,0.3,1.7);
+  v.aiCap[String(i)]=clamp(num(v.aiCap[String(i)],1)*f,0.02,3.0);
 }
 function v15RankEntries(){
   var arr=[];
@@ -8749,10 +9017,8 @@ function v15AttackProb(kind, t){
   return clamp(p,0.12,0.92);
 }
 function v15CoolLeft(t){
-  var c=v15s().cool[t.id];
-  if(c==null) return 0;
-  var left=5-(S.day-num(c));
-  return left>0?left:0;
+  /* v1.9 — 공작 제한(쿨다운·하루 1회) 제거: 현금만 있으면 연속 공작 가능 */
+  return 0;
 }
 function v15DateStamp(){
   var c=calOf(S.day);
@@ -8825,12 +9091,11 @@ ACT.v15AttackSheet=function(el){
   h+='<p class="lead">'+esc(t.sector)+' · 재계 가치 '+short(t.value)+'원 · '+(t.kind==='friend'?'멀티 친구':'재계 경쟁 기업')+'</p>';
   if(t.kind==='friend') h+='<div class="note"><span class="ic">🤝</span><div>친구 화면에 <b>긴급 대응 모달</b>이 떠서 방어·역공·합의 중 선택합니다. 결과는 다음 동기화에 반영됩니다.</div></div>';
   else h+='<div class="note"><span class="ic">🏢</span><div>공작이 성공하면 상대 기업가치가 바로 내려가고 재계 순위에 반영됩니다.</div></div>';
-  var left=v15CoolLeft(t);
-  if(v.lastAttackDay===S.day) h+='<div class="note warn" style="margin-top:6px"><span class="ic">⏳</span><div>오늘은 이미 공작을 펼쳤습니다 — 내일 다시 가능합니다.</div></div>';
-  if(left>0) h+='<div class="note warn" style="margin-top:6px"><span class="ic">⏳</span><div>'+esc(t.name)+' 공작 쿨다운 — '+left+'일 남음</div></div>';
+  var left=0;
+  h+='<div class="note good" style="margin-top:6px"><span class="ic">♾️</span><div><b>공작 무제한</b> — 횟수·쿨다운 제한 없이 현금만 있으면 몇 번이든 연속 공작할 수 있습니다.</div></div>';
   V15_ATTACKS.forEach(function(a){
     var cost=v15AttackCost(a.id,t), p=v15AttackProb(a.id,t);
-    var dis=(num(S.cash)<cost)||left>0||v.lastAttackDay===S.day;
+    var dis=(num(S.cash)<cost);
     h+='<div class="issue-card" style="margin-top:8px"><div class="issue-h">'+a.icon+' '+esc(a.name)+
       '<span class="tag" style="margin-left:auto">성공 '+Math.round(p*100)+'%</span></div>'+
       '<div class="issue-b">'+esc(a.desc)+'</div>'+
@@ -8844,13 +9109,10 @@ ACT.v15Attack=function(el){
   var t=v15Entry(el.getAttribute('data-t')), kind=el.getAttribute('data-k');
   if(!t||t.kind==='me') return;
   var a=v15AttackDef(kind), v=v15s();
-  var left=v15CoolLeft(t);
-  if(left>0) return toast('쿨다운 중입니다 — '+left+'일 남음','info');
-  if(v.lastAttackDay===S.day) return toast('오늘은 이미 공작을 펼쳤습니다','info');
   var cost=v15AttackCost(kind,t);
   if(num(S.cash)<cost) return toast('자금 부족 — '+wonShort(cost)+' 필요','bad');
   if(t.kind==='friend'){ v15FriendAttack(t, kind, cost); return; }
-  S.cash-=cost; v.cool[t.id]=S.day; v.lastAttackDay=S.day;
+  S.cash-=cost;
   var p=v15AttackProb(kind,t);
   var ok=chance(p);
   var lines=[];
@@ -9104,7 +9366,7 @@ function v15FriendAttack(t, kind, cost){
     doc.feed=doc.feed.slice(0,20);
     return mpApi('PUT',url,doc,m.room.key);
   }).then(function(){
-    S.cash=num(S.cash)-cost; v.cool[t.id]=S.day; v.lastAttackDay=S.day;
+    S.cash=num(S.cash)-cost;
     v15Log('⚔️ '+t.name+'에게 '+a.icon+' '+a.name+' 공작 발사 — 상대 대응 대기 중','info',a.icon);
     save(true); render();
     v15AttackResultSheet(a, t, true, ['공작을 보냈습니다. 상대가 화면에서 대응을 선택하면 다음 동기화에 결과가 양쪽에 반영됩니다.'], cost);
@@ -9296,22 +9558,7 @@ function rankPage(){
   var above=entries[myIdx-1];
   if(myIdx>0 && above) h+='<div class="note" style="margin-bottom:8px"><span class="ic">↑</span><div>한 단계 위는 <b>'+esc(above.name)+'</b> ('+short(above.value)+') — 재계 가치를 '+(above.value-my.value>0?short(above.value-my.value):'0')+'원 더 키우면 따라잡습니다.</div></div>';
   h+=v15FlashStrip();
-  var list=[];
-  entries.slice(0,12).forEach(function(e){ list.push(e); });
-  entries.forEach(function(e,idx){
-    if(list.indexOf(e)>=0) return;
-    if(e.kind==='me'||e.kind==='friend'||Math.abs(idx-myIdx)<=2) list.push(e);
-  });
-  list.sort(function(a,b){ return entries.indexOf(a)-entries.indexOf(b); });
-  h+='<div class="inv-h">재계 순위 <span>실시간 · '+entries.length+'개 기업</span></div>';
-  list.forEach(function(e,idx){
-    var rank=entries.indexOf(e)+1;
-    if(idx>0){
-      var pr=entries.indexOf(list[idx-1])+1;
-      if(rank>pr+1) h+='<div class="mono-row" style="justify-content:center;color:var(--muted)">⋯</div>';
-    }
-    h+=v15RankRow(e, rank);
-  });
+  h+=(typeof v19RankListHtml==='function')?v19RankListHtml(entries,myIdx):'';
   var friends=0; entries.forEach(function(e){ if(e.kind==='friend') friends++; });
   h+='<div class="mini" style="margin-top:8px">'+(friends?('멀티 친구 '+friends+'명이 같은 재계 순위에 실시간으로 함께 등재됩니다. '):'멀티 방에 들어가면 친구도 같은 순위표에 함께 등재됩니다. ')+'AI 경쟁 기업도 매달 기업가치가 오르내리며 먼저 공작을 걸어옵니다.</div>';
   h+='<div class="divider"></div>';
@@ -10428,8 +10675,8 @@ ACT.v17KingStop=function(el){
 };
 
 /* ---------------- 임시 주주총회 · 법적 소송 / 가압류 ---------------- */
-function v17AgmCool(key){ var d=num(v17s().agmCool[key],-99); return Math.max(0,20-(S.day-d)); }
-function v17SuitCool(key){ var d=num(v17s().suitCool[key],-99); return Math.max(0,20-(S.day-d)); }
+function v17AgmCool(key){ return 0; }  /* v1.9 — 주총·소송·가압류 쿨다운 제거 */
+function v17SuitCool(key){ return 0; }
 function v17StakeOf(i){
   var st=(S.corps||{})[String(i)];
   return st?num(st.amt):0;
@@ -10437,7 +10684,6 @@ function v17StakeOf(i){
 function v17TargetsRival(){
   var arr=[];
   CORPS.forEach(function(c,i){
-    if(num(c.cap)>5e12) return;
     arr.push({i:i, c:c, value:v15AiCap(i), stake:v17StakeOf(i)});
   });
   arr.sort(function(a,b){ return b.value-a.value; });
@@ -10445,7 +10691,6 @@ function v17TargetsRival(){
 }
 function v17AgmResolve(key, act){
   var o=v17s();
-  if(v17AgmCool(key)>0) return {ok:false, why:'쿨다운 '+v17AgmCool(key)+'일'};
   var fx=v17Fx();
   var isSub=String(key).indexOf('sub')===0;
   var res={ok:false, lines:[], label:''};
@@ -10543,7 +10788,6 @@ function v17SeizeCostOf(i){ var c=CORPS[i]; if(!c) return 0; return Math.max(500
 ACT.v17Sue=function(el){
   var i=Number(el.getAttribute('data-i')), c=CORPS[i]; if(!c) return;
   var key='sue'+i;
-  if(v17SuitCool(key)>0) return toast('쿨다운 '+v17SuitCool(key)+'일','info');
   var cost=v17SueCostOf(i);
   if(num(S.cash)<cost) return toast('소송 비용 '+short(cost)+'원 부족','bad');
   S.cash-=cost;
@@ -10567,7 +10811,6 @@ ACT.v17Sue=function(el){
 ACT.v17Seize=function(el){
   var i=Number(el.getAttribute('data-i')), c=CORPS[i]; if(!c) return;
   var key='seize'+i;
-  if(v17SuitCool(key)>0) return toast('쿨다운 '+v17SuitCool(key)+'일','info');
   var cost=v17SeizeCostOf(i);
   if(num(S.cash)<cost) return toast('가압류 비용 '+short(cost)+'원 부족','bad');
   S.cash-=cost;
@@ -11318,7 +11561,7 @@ function luxMainPage(){
       '<div class="r">'+(own?'<span class="mini">보유</span>':'<button class="btn xs pri" data-act="v17LuxBuy" data-id="'+d.id+'">'+short(d.price)+'</button>')+'</div></div>';
   });
   h+='<div class="note" style="margin-top:8px"><span class="ic">🔨</span><div>부가티 시론 · 파텍필립 · 모네 · 강남 알짜빌딩은 <b>VIP 비공개 경매</b>에서만 낙찰받을 수 있습니다.</div></div>';
-  return card('초고가 자산','요트·전용기·별장',h,'🛥️');
+  return card('초고가 자산','요트·전용기·별장',h,'🛥️')+((typeof v19LuxCard==='function')?v19LuxCard():'');
 }
 function luxOsPage(){
   var o=v17s();
@@ -12718,6 +12961,8 @@ function hqHrListBody(rows){
     if(r.fam) tags+='<span class="tag gold">가업</span>';
     if(!r.staffed) tags+='<span class="tag">무인</span>';
     if(risky) tags+='<span class="tag red">위험</span>';
+    var v19hqB=r.fam?null:findBiz(r.bid); if(v19hqB&&!v19hqB.ipo&&ipoGate(v19hqB).ok) tags+='<span class="tag gold">📈 상장 가능</span>';
+    if(v19hqB&&v19hqB.ipo) tags+='<span class="tag blue">📈 상장사</span>';
     var meta;
     if(!r.staffed){
       meta='무인 운영 업종 — 직원 없음';
@@ -13276,7 +13521,7 @@ ACT.corpSell=function(el){
 };
 
 /* ---------------- 기업 관계 카드 (컴팩트 행 · 40개 기업) ---------------- */
-function corpInvestRow(i){
+function corpInvestRow(i, att){
   var c=CORPS[i]; if(!c) return '';
   var amt=corpStakeAmt(i), pct=amt>0?corpStakePct(i):0, ti=amt>0?corpTierIdx(i):0;
   var badge='';
@@ -13288,16 +13533,49 @@ function corpInvestRow(i){
   }
   return '<div class="item compact'+(amt>0?' on':'')+'"><div class="body"><div class="t">'+esc(c.name)+' <span class="tag">'+esc(c.sector)+'</span>'+badge+'</div>'+
     '<div class="d">기업가치 '+short(corpCapOf(i))+(amt>0?' · 내 지분 '+short(amt)+' ('+pct.toFixed(2)+'%)':'')+'</div></div>'+
-    '<div class="r"><button class="btn xs" data-act="corpInvestSheet" data-i="'+i+'">'+(amt>0?'관리':'투자')+'</button></div></div>';
+    '<div class="r"><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">'+
+    '<button class="btn xs" data-act="corpInvestSheet" data-i="'+i+'">'+(amt>0?'관리':'투자')+'</button>'+
+    (att?'<button class="btn xs gold" data-act="v19CorpAttack" data-i="'+i+'">⚔️ 공작</button>':'')+
+    '</div></div></div>';
 }
 function v15CorpInvestCard(){
+  var q=String(UI.corpQuery||'').trim(), fl=UI.corpFilter||'all';
+  var att=(typeof v19AttackedCorpIdxs==='function')?v19AttackedCorpIdxs():[];
+  var head='<div class="mini" style="margin-bottom:6px">🎖️ 5% 사외이사 · 🏛️ 20% 주요주주 · 👑 51% 경영권(계열사) 특권. 행을 누르면 매수·매도와 다음 등급까지 남은 금액을 봅니다.</div>';
+  head+='<div style="display:flex;gap:6px;margin-bottom:6px;min-width:0">'+
+    '<input id="corpSearchIn" data-change="v19CorpSearch" value="'+esc(q)+'" placeholder="기업명 검색 (예: 효성)" style="flex:1;min-width:0;height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:12.5px">'+
+    '<button class="btn sm pri" data-act="v19CorpSearch">🔍 검색</button>'+
+    ((q||fl!=='all')?'<button class="btn sm ghost" data-act="v19CorpClear">초기화</button>':'')+'</div>';
+  head+='<div class="btn-row" style="margin-bottom:6px">'+
+    '<button class="btn xs '+(fl==='all'&&!q?'pri':'')+'" data-act="v19CorpFilter" data-f="all">전체 '+CORPS.length+'</button>'+
+    '<button class="btn xs '+(fl==='attacked'&&!q?'pri':'')+'" data-act="v19CorpFilter" data-f="attacked">🚨 나를 공격한 기업'+(att.length?' ('+att.length+')':'')+'</button>'+
+    '<button class="btn xs '+(fl==='mine'&&!q?'pri':'')+'" data-act="v19CorpFilter" data-f="mine">👑 내 지분</button></div>';
   var t='';
-  CORPS.slice(0,10).forEach(function(c,i){ t+=corpInvestRow(i); });
-  var rest='';
-  for(var i=10;i<CORPS.length;i++) rest+=corpInvestRow(i);
-  if(rest) t+='<details class="acc plain" style="margin-top:4px"><summary><span class="acc-t">🏢 나머지 '+(CORPS.length-10)+'개 기업 더 보기</span><span class="sub">지역·중소기업</span></summary><div class="acc-b">'+rest+'</div></details>';
-  return card('기업 관계','지분 투자 · '+CORPS.length+'개 기업',
-    '<div class="mini" style="margin-bottom:6px">🎖️ 5% 사외이사 · 🏛️ 20% 주요주주 · 👑 51% 경영권(계열사) 특권. 행을 누르면 매수·매도와 다음 등급까지 남은 금액을 봅니다.</div>'+t,'🤝');
+  if(q){
+    var ql=q.toLowerCase(), hits=[];
+    for(var qi=0;qi<CORPS.length;qi++){
+      var cc=CORPS[qi];
+      if(String(cc.name).toLowerCase().indexOf(ql)>=0||String(cc.sector||'').toLowerCase().indexOf(ql)>=0||String(cc.owner||'').toLowerCase().indexOf(ql)>=0) hits.push(qi);
+    }
+    head+='<div class="mini" style="margin-bottom:4px">🔎 “'+esc(q)+'” 검색 결과 <b>'+hits.length+'곳</b></div>';
+    if(hits.length) hits.forEach(function(hi){ t+=corpInvestRow(hi, att.indexOf(hi)>=0); });
+    else t+='<div class="empty">검색 결과가 없습니다. 다른 기업명으로 찾아보세요.</div>';
+  } else if(fl==='attacked'){
+    head+='<div class="mini" style="margin-bottom:4px">🚨 최근 공작·공격 기록에 등장한 기업 — 바로 지분 투자나 보복 공작을 할 수 있습니다.</div>';
+    if(att.length) att.forEach(function(hi){ t+=corpInvestRow(hi, true); });
+    else t+='<div class="empty">최근 나를 공격한 기업이 없습니다.</div>';
+  } else if(fl==='mine'){
+    var mineList=[]; for(var mi=0;mi<CORPS.length;mi++) if(corpStakeAmt(mi)>0) mineList.push(mi);
+    head+='<div class="mini" style="margin-bottom:4px">👑 내가 지분을 보유한 기업 '+mineList.length+'곳</div>';
+    if(mineList.length) mineList.forEach(function(hi){ t+=corpInvestRow(hi, att.indexOf(hi)>=0); });
+    else t+='<div class="empty">아직 보유한 기업 지분이 없습니다.</div>';
+  } else {
+    CORPS.slice(0,10).forEach(function(c,i){ t+=corpInvestRow(i, att.indexOf(i)>=0); });
+    var rest='';
+    for(var i=10;i<CORPS.length;i++) rest+=corpInvestRow(i, att.indexOf(i)>=0);
+    if(rest) t+='<details class="acc plain" style="margin-top:4px"><summary><span class="acc-t">🏢 나머지 '+(CORPS.length-10)+'개 기업 더 보기</span><span class="sub">지역·중소기업</span></summary><div class="acc-b">'+rest+'</div></details>';
+  }
+  return card('기업 관계','지분 투자 · '+CORPS.length+'개 기업', head+t,'🤝');
 }
 
 /* ---------------- 재계 페이지 (v1.8.1 override — 최상단 내 기업 지분, 접기 정리) ---------------- */
@@ -13316,22 +13594,7 @@ function rankPage(){
   var above=entries[myIdx-1];
   if(myIdx>0 && above) h+='<div class="note" style="margin-bottom:8px"><span class="ic">↑</span><div>한 단계 위는 <b>'+esc(above.name)+'</b> ('+short(above.value)+') — 재계 가치를 '+(above.value-my.value>0?short(above.value-my.value):'0')+'원 더 키우면 따라잡습니다.</div></div>';
   h+=v15FlashStrip();
-  var list=[];
-  entries.slice(0,12).forEach(function(e){ list.push(e); });
-  entries.forEach(function(e,idx){
-    if(list.indexOf(e)>=0) return;
-    if(e.kind==='me'||e.kind==='friend'||Math.abs(idx-myIdx)<=2) list.push(e);
-  });
-  list.sort(function(a,b){ return entries.indexOf(a)-entries.indexOf(b); });
-  h+='<div class="inv-h">재계 순위 <span>실시간 · '+entries.length+'개 기업</span></div>';
-  list.forEach(function(e,idx){
-    var rank=entries.indexOf(e)+1;
-    if(idx>0){
-      var pr=entries.indexOf(list[idx-1])+1;
-      if(rank>pr+1) h+='<div class="mono-row" style="justify-content:center;color:var(--muted)">⋯</div>';
-    }
-    h+=v15RankRow(e, rank);
-  });
+  h+=(typeof v19RankListHtml==='function')?v19RankListHtml(entries,myIdx):'';
   var friends=0; entries.forEach(function(e){ if(e.kind==='friend') friends++; });
   h+='<div class="mini" style="margin-top:8px">'+(friends?('멀티 친구 '+friends+'명이 같은 재계 순위에 실시간으로 함께 등재됩니다. '):'')+'AI 경쟁 기업도 매달 기업가치가 오르내리며 먼저 공작을 걸어옵니다.</div>';
   h+='<details class="acc" style="margin-top:10px"><summary><span class="acc-t">🕵️ 공작 타임라인</span><span class="sub">최근 기록 · 속보</span></summary><div class="acc-b">'+v15LogList()+'</div></details>';
@@ -13529,6 +13792,1645 @@ function hqSubsidiaryCard(){
       '<div class="r"><button class="btn xs gold" data-act="corpManageSheet" data-i="'+x.i+'">👑 관리</button></div></div>';
   });
   return card('👑 내 계열사 관리', hs.length+'곳 · 경영권 행사', h, '👑');
+}
+
+/* =========================================================================
+   v1.9 REAL — 🎓 자녀 교육 커리큘럼 & 2세 승계
+              💕 연인·배우자 / 👶 자녀 / 🫂 친구 상호작용
+              🏰 재벌 클럽 (컬렉션 · 경매 · 자선재단)
+   ========================================================================= */
+
+/* ---------------- 상태 ---------------- */
+function v19StateFix(o, day){
+  o=(o&&typeof o==='object')?o:{};
+  day=num(day,0);
+  /* 컬렉션 (차·요트·전용기 + 미술품·명품) */
+  if(!o.coll||typeof o.coll.length!=='number') o.coll=[];
+  var cl=[];
+  o.coll.forEach(function(x){
+    if(!x) return;
+    var d=v19ItemDef(x.id); if(!d) return;
+    var kind=x.kind||(v19ArtDef(x.id)?'art':'coll');
+    var pay=num(x.pay, kind==='art'?d.base:d.price);
+    cl.push({uid:x.uid||uid('v19'), id:d.id, kind:kind, name:d.name, icon:d.icon,
+      pay:pay, val:num(x.val,pay), day:num(x.day,0), fake:!!x.fake});
+  });
+  o.coll=cl;
+  /* 경매 */
+  if(!o.auc||typeof o.auc!=='object') o.auc={};
+  if(o.auc.day===undefined) o.auc.day=-15;
+  if(!o.auc.items||typeof o.auc.items.length!=='number') o.auc.items=null;
+  o.auc.tries=num(o.auc.tries,0);
+  if(!o.auc.log||typeof o.auc.log.length!=='number') o.auc.log=[];
+  /* 자선재단 */
+  if(!o.charity||typeof o.charity!=='object') o.charity={};
+  o.charity.level=clamp(Math.round(num(o.charity.level,0)),0,3);
+  o.charity.day=num(o.charity.day,0);
+  o.charity.donated=num(o.charity.donated,0);
+  o.charity.pol=num(o.charity.pol,0);
+  o.charity.scholarships=num(o.charity.scholarships,0);
+  if(!o.charity.log||typeof o.charity.log.length!=='number') o.charity.log=[];
+  /* 친구 */
+  var fmap={};
+  if(o.friends&&typeof o.friends.length==='number') o.friends.forEach(function(f){ if(f&&f.id) fmap[f.id]=f; });
+  var fl=[];
+  V19_FRIENDS.forEach(function(d){
+    var f=fmap[d.id]||{};
+    fl.push({id:d.id, trust:clamp(Math.round(num(f.trust,d.trust)),0,100), lastMeet:num(f.lastMeet,day),
+      meets:num(f.meets,0), loansTotal:num(f.loansTotal,0), lastGiftDay:num(f.lastGiftDay,-99),
+      lastFavorDay:num(f.lastFavorDay,-99), lastTipDay:num(f.lastTipDay,-99), sulky:!!f.sulky});
+  });
+  o.friends=fl;
+  if(!o.loansOut||typeof o.loansOut.length!=='number') o.loansOut=[];
+  var lo=[];
+  o.loansOut.forEach(function(l){
+    if(!l||!l.fid) return;
+    lo.push({id:l.id||uid('ln'), fid:l.fid, name:l.name||v19FriendDef(l.fid).name, amt:num(l.amt,0),
+      remain:num(l.remain,l.amt), due:num(l.due,0), day:num(l.day,0), miss:num(l.miss,0)});
+  });
+  o.loansOut=lo;
+  /* 자녀 이벤트 */
+  if(o.kidEvent===undefined) o.kidEvent=null;
+  if(o.kidEvent&&!o.kidEvent.eid) o.kidEvent=null;
+  /* 연인·배우자 */
+  if(!o.love||typeof o.love!=='object') o.love={};
+  if(o.love.conflict===undefined) o.love.conflict=null;
+  if(o.love.conflict&&(!o.love.conflict.kind)) o.love.conflict=null;
+  o.love.lastGiftDay=num(o.love.lastGiftDay,-99);
+  o.love.giftCount=num(o.love.giftCount,0);
+  o.love.dateCount=num(o.love.dateCount,0);
+  o.love.talkDay=num(o.love.talkDay,-99);
+  o.love.adviceDay=num(o.love.adviceDay,-99);
+  o.love.lastCourse=o.love.lastCourse||'';
+  o.love.repeat=num(o.love.repeat,0);
+  o.love.tripDay=num(o.love.tripDay,-99);
+  /* 공통 */
+  if(!o.titles||typeof o.titles!=='object') o.titles={};
+  if(!o.log||typeof o.log.length!=='number') o.log=[];
+  o.sns=num(o.sns,0);
+  if(o.heir===undefined) o.heir=null;
+  if(o.tip===undefined) o.tip=null;
+  return o;
+}
+function v19s(){ if(!S.v19) S.v19=v19StateFix(null, num(S.day,0)); return S.v19; }
+function v19NormState(s){
+  if(!s||typeof s!=='object') return s;
+  s.v19=v19StateFix(s.v19, num(s.day,0));
+  return s;
+}
+function v19EnsureKid(k, day){
+  if(!k||typeof k!=='object') return k;
+  if(!k.track) k.track='general';
+  if(!k.stats||typeof k.stats!=='object'){
+    var a=Math.max(0,num(k.age,0));
+    k.stats={study:clamp(a*3.5,0,70), biz:clamp(a*2.5,0,55), lang:clamp(a*2.5,0,55), art:clamp(a*2.5,0,55),
+      bond:clamp(40+a*2.5,40,88), mental:clamp(35+a*2.5,35,82)};
+  }
+  V19_KID_STATS.forEach(function(st){ k.stats[st.id]=clamp(num(k.stats[st.id],0),0,100); });
+  k.abroad=clamp(Math.round(num(k.abroad,0)),0,3);
+  if(!k.events||typeof k.events.length!=='number') k.events=[];
+  if(k.lastInteract===undefined) k.lastInteract=day!==undefined?day:num(S?S.day:0,0);
+  k.pocketTotal=num(k.pocketTotal,0);
+  if(k.eduStarted===undefined) k.eduStarted=false;
+  k.parentMeetDay=num(k.parentMeetDay,-99);
+  return k;
+}
+function v19NormKids(s){
+  try{ (s.family.kids||[]).forEach(function(k){ v19EnsureKid(k, num(s.day,0)); }); }catch(e){}
+}
+
+/* ---------------- 자녀 교육 파생 ---------------- */
+function v19KidStage(k){
+  var a=num(k.age,0);
+  if(a<7) return 'baby'; if(a<13) return 'elem'; if(a<16) return 'mid'; if(a<18) return 'high'; return 'adult';
+}
+function v19KidStageName(st){
+  return {baby:'유아',elem:'초등',mid:'중등',high:'고등',adult:'성인'}[st]||'유아';
+}
+function v19KidExtraCost(k){
+  if(!k||k.custody==='spouse') return 0;
+  if(num(k.age,0)>=24) return 0;
+  var tr=v19KidTrack(k.track);
+  var c=num(tr.cost,0);
+  if(tr.id==='ivy'){
+    var st=clamp(Math.round(num(k.abroad,0)),0,3);
+    c+=[0,1000000,1500000,2500000][st]||0;
+  }
+  return c;
+}
+function v19KidLog(k, txt, tone){
+  if(!k) return;
+  if(!k.events||typeof k.events.length!=='number') k.events=[];
+  k.events.unshift({day:num(S&&S.day,0), txt:txt, tone:tone||'info'});
+  if(k.events.length>12) k.events.length=12;
+}
+function v19KidOutcome(k){
+  v19EnsureKid(k);
+  var tr=v19KidTrack(k.track), st=k.stats, age=num(k.age,0);
+  var study=st.study, lang=st.lang, art=st.art, biz=st.biz, bond=st.bond, mental=st.mental;
+  var ivyDone=(tr.id==='ivy'&&(num(k.abroad,0)>=3||age>=18));
+  var tier, univ;
+  if(ivyDone){ tier=5; univ='하버드·예일 (아이비리그)'; }
+  else if(study>=84){ tier=5; univ='SKY·명문대'; }
+  else if(study>=68){ tier=4; univ='성균관·한양대 (명문 4년제)'; }
+  else if(study>=50){ tier=3; univ='4년제 대학'; }
+  else if(study>=32){ tier=2; univ='지방 4년제·전문대'; }
+  else if(study>=15){ tier=1; univ='전문대'; }
+  else { tier=0; univ='고졸'; }
+  if(tr.id==='ivy'&&!ivyDone) tier=Math.max(tier,4);
+  var langLv=clamp(Math.round(lang/20),0,5);
+  if(ivyDone) langLv=5;
+  var netBonus=Math.round(biz*0.12+(ivyDone?10:0)+(tr.id==='heir'?4:0));
+  var repBonus=Math.round(art*0.10+(ivyDone?4:0)+(tr.id==='arts'?4:0));
+  var startCash=Math.round((biz/100)*300000000+(tr.id==='heir'?50000000:0)+(tr.id==='gifted'&&study>=80?20000000:0));
+  startCash=Math.round(startCash/1000000)*1000000;
+  var bizPct=0;
+  if(tr.id==='heir') bizPct=Math.round((0.05+biz*0.0010)*100)/100;
+  else if(study>=85) bizPct=0.03;
+  var mentalStart=Math.round(mental*0.1);
+  var title=null;
+  if(tr.id==='ivy'&&ivyDone) title='아이비리그 수재';
+  else if(tr.id==='heir'&&biz>=65) title='경영인 후계자';
+  else if(tr.id==='arts'&&art>=75) title='아티스트 스타';
+  else if(tr.id==='gifted'&&study>=88) title='영재 졸업생';
+  else if(study>=88) title='우등 졸업생';
+  else if(mental>=90) title='강철 멘탈';
+  var majorMap={gifted:['의예과','법학과','약학과','컴퓨터공학'], heir:['경영학','경제학'],
+    arts:['실용음악','시각디자인','연극영화'], ivy:['경제학','컴퓨터과학','국제관계학'],
+    general:['경영학','컴퓨터공학','경제학','미디어학']};
+  var arr=majorMap[tr.id]||majorMap.general;
+  var nm=String(k.name||''), hs=0; for(var i=0;i<nm.length;i++) hs+=nm.charCodeAt(i);
+  var major=arr[hs%arr.length];
+  return {track:tr, trackId:tr.id, active:!!k.eduStarted, tier:tier, univ:univ, major:major, lang:langLv,
+    network:netBonus, rep:repBonus, startCash:startCash, bizPct:bizPct, mentalStart:mentalStart,
+    title:title, study:Math.round(study), biz:Math.round(biz), art:Math.round(art), bond:Math.round(bond),
+    mental:Math.round(mental), langScore:Math.round(lang)};
+}
+function v19HeirPreviewHtml(k){
+  if(!k) return '';
+  var o=v19KidOutcome(k);
+  var h='';
+  h+=row('🎓 교육 코스', o.track.icon+' '+esc(o.track.name)+(o.active?'':' <small>미시작</small>'));
+  h+=row('예상 학벌', esc(o.univ)+' <small>tier '+o.tier+'</small>');
+  h+=row('어학', 'Lv.'+o.lang+' / 5');
+  h+=row('경영 능력·인맥', '경영 '+o.biz+' · 인맥 +'+o.network);
+  h+=row('특수 칭호', o.title?esc(o.title):'없음');
+  h+=row('초기 스펙', '인지도 +'+o.rep+' · 창업자금 '+short(o.startCash)+' · 멘탈 +'+o.mentalStart+(o.bizPct>0?' · 사업 +'+Math.round(o.bizPct*100)+'%':''));
+  if(!o.active) h+='<div class="mini">아직 교육을 시작하지 않은 자녀입니다 — 자녀 관리에서 코스를 고르면 승계에 반영됩니다.</div>';
+  return h;
+}
+function v19KidPreviewLine(k){
+  var o=v19KidOutcome(k);
+  return o.track.icon+' '+esc(o.track.name)+' · 예상 학벌 '+esc(o.univ)+' · 어학 Lv.'+o.lang+(o.title?' · 칭호 '+esc(o.title):'');
+}
+function v19ApplyHeirOutcome(ns, k, old){
+  v19EnsureKid(k, ns.day);
+  var o=v19KidOutcome(k);
+  ns.edu={tier:o.tier, univ:o.univ, major:o.major, grad:true};
+  ns.spec.lang=clamp(Math.max(num(ns.spec.lang,0),o.lang),0,5);
+  ns.spec.network=clamp(Math.round(num(ns.spec.network)+o.network),0,1000);
+  ns.spec.rep=clamp(Math.round(num(ns.spec.rep)+o.rep),0,100);
+  ns.cash=Math.round(num(ns.cash)+o.startCash);
+  ns.health.mental=clamp(num(ns.health.mental,78)+o.mentalStart,0,100);
+  ns.v19=v19StateFix(ns.v19, ns.day);
+  ns.v19.heir={from:k.name||'자녀', trackId:o.trackId, trackName:o.track.name, title:o.title, univ:o.univ,
+    tier:o.tier, lang:o.lang, network:o.network, rep:o.rep, startCash:o.startCash, bizPct:o.bizPct,
+    day:num(old&&old.day,0), bizUntil:ns.day+2400};
+  if(o.title) ns.v19.titles[o.title]=ns.day;
+  return o;
+}
+function v19HeirResultRows(ns){
+  if(!ns||!ns.v19||!ns.v19.heir) return '';
+  var h=ns.v19.heir;
+  var s='';
+  s+=row('교육 코스', esc(h.trackName||''));
+  s+=row('어학', 'Lv.'+num(h.lang)+' / 5');
+  s+=row('경영·인맥', '인맥 +'+num(h.network)+' · 인지도 +'+num(h.rep));
+  if(h.title) s+=row('특수 칭호', esc(h.title),'pos');
+  if(num(h.startCash)>0) s+=row('창업 지원금', '+'+wonShort(h.startCash),'pos');
+  if(num(h.bizPct)>0) s+=row('경영 보너스', '사업 순익 +'+Math.round(num(h.bizPct)*100)+'% (10년)','pos');
+  return s;
+}
+function v19BizBonusMult(b){
+  if(!S||!S.v19||!S.v19.heir) return 1;
+  var h=S.v19.heir;
+  if(!(num(h.bizPct,0)>0)) return 1;
+  if(num(S.day,0)>num(h.bizUntil,0)) return 1;
+  return 1+num(h.bizPct,0);
+}
+function v19HeroTags(){
+  var h='';
+  if(!S||!S.v19) return h;
+  var t=S.v19.heir&&S.v19.heir.title;
+  if(t) h+='<span class="tag gold" title="자녀 교육 칭호">🎓 '+esc(t)+'</span>';
+  var ts=S.v19.titles||{};
+  var shown=0;
+  V19_TITLES.forEach(function(x){
+    if(shown>=2) return;
+    if(ts[x.id]){ h+='<span class="tag gold" title="명예 칭호">'+x.icon+' '+esc(x.name)+'</span>'; shown++; }
+  });
+  return h;
+}
+
+/* ---------------- v19 월간 정산 ---------------- */
+function v19MonthlyTick(){
+  if(!S) return;
+  var o=v19s();
+  /* 컬렉션 시세 */
+  o.hype=clamp(num(o.hype,1)*(1+gauss()*0.03+0.002),0.6,2.5);
+  o.coll.forEach(function(x){
+    var d=v19ItemDef(x.id); if(!d) return;
+    if(x.fake){ x.val=Math.max(1,Math.round(x.val*(1+rnd(-0.01,0.01)))); return; }
+    var drift=num(d.drift,0.003), vol=num(d.vol,0.02);
+    var f=1+drift+gauss()*vol+(d.rare?(num(o.hype,1)-1)*0.02:0);
+    x.val=Math.max(Math.round(x.pay*0.45),Math.round(x.val*f));
+  });
+  /* 자녀 성장·이벤트 */
+  var kids=S.family.kids||[];
+  kids.forEach(function(k){
+    v19EnsureKid(k);
+    var tr=v19KidTrack(k.track), stg=v19KidStage(k), age=num(k.age,0);
+    if(age<24){
+      var mul=(stg==='baby'?1.15:(stg==='elem'?1.10:(stg==='mid'?1.0:(stg==='high'?1.05:0.5))));
+      var g=tr.growth;
+      V19_KID_STATS.forEach(function(st){
+        var inc=num(g[st.id],0)*mul*rnd(0.85,1.15);
+        if(inc>0) k.stats[st.id]=clamp(num(k.stats[st.id])+inc,0,100);
+      });
+      k.eduStarted=true;
+      if(tr.id==='ivy'){
+        var want=(age>=18?3:(age>=13?2:(age>=7?1:0)));
+        if(num(k.abroad,0)<want){
+          k.abroad=want;
+          var msg=['','🇺🇸 조기유학 출국 — 현지 초등학교에 입학했습니다','🏫 보딩스쿨 진학 — 기숙사 생활을 시작했습니다','🎓 아이비리그 입학 — 꿈에 그리던 캠퍼스에 섰습니다'][want];
+          v19KidLog(k, msg, 'good');
+          news('🎓 '+(k.name||'자녀')+' '+msg,'good');
+        }
+      }
+      if(S.day-num(k.lastInteract,S.day)>60&&num(k.stats.bond)>10) k.stats.bond=clamp(num(k.stats.bond)-1.5,0,100);
+    }
+    if(!o.kidEvent&&chance(0.13)&&age<26){
+      var pool=V19_KID_EVENTS.filter(function(ev){ return ev.stages.indexOf(stg)>=0; });
+      if(pool.length){
+        var ev=pick(pool);
+        o.kidEvent={ki:kids.indexOf(k), eid:ev.id, day:S.day};
+        news('📣 '+(k.name||'자녀')+' — '+ev.title+' (선택 필요)','warn');
+      }
+    }
+  });
+  v19LoveMonthly();
+  v19FriendsMonthly();
+  /* 자선재단 */
+  if(o.charity.level>0){
+    var cd=v19CharityDef(o.charity.level);
+    if(cd){
+      addRep(num(cd.repMonthly,1)); addNetwork(num(cd.netMonthly,1));
+      if(S.pol&&S.pol.office) S.pol.approval=clamp(num(S.pol.approval,50)+num(cd.lv,1)*0.4,0,100);
+      o.charity.scholarships=num(o.charity.scholarships)+Math.round(num(cd.scholarships,0)/12);
+      if(chance(0.5)) news('🏛️ '+cd.name+' 활동 — 인지도 +'+num(cd.repMonthly,1)+' · 인맥 +'+num(cd.netMonthly,1),'info');
+    }
+  }
+  /* 컬렉션 프레스티지 */
+  var bf=v19CollBuff();
+  if(bf.rep>0||bf.net>0||bf.charm>0){
+    addRep(Math.max(1,Math.round(bf.rep)));
+    addNetwork(Math.max(1,Math.round(bf.net)));
+    o.sns=num(o.sns)+Math.round(bf.sns);
+    S.health.mental=clamp(num(S.health.mental)+Math.min(4,Math.round(bf.charm/10)),0,100);
+  }
+  v19CheckTitles();
+  if(o.log.length>30) o.log.length=30;
+}
+
+/* ---------------- 플로우·자산 ---------------- */
+function v19CollBuff(){
+  var o=v19s(), b={rep:0,net:0,charm:0,sns:0};
+  o.coll.forEach(function(x){
+    if(x.fake) return;
+    var d=v19ItemDef(x.id); if(!d) return;
+    var f=d.buff||{};
+    b.rep+=num(f.rep); b.net+=num(f.net); b.charm+=num(f.charm); b.sns+=num(f.sns);
+  });
+  return b;
+}
+function v19CollUpkeep(){
+  var t=0; v19s().coll.forEach(function(x){ if(x.kind!=='coll') return; var d=v19CollDef(x.id); if(d) t+=num(d.upkeep); });
+  return Math.round(t);
+}
+function v19ArtUpkeep(){
+  var t=0; v19s().coll.forEach(function(x){ if(x.kind!=='art') return; var d=v19ArtDef(x.id); if(d) t+=num(d.upkeep); });
+  return Math.round(t);
+}
+function v19AssetValue(){
+  var t=0; v19s().coll.forEach(function(x){ t+=num(x.val); });
+  return Math.round(t);
+}
+function v19Flow(inc,out){
+  var o=v19s();
+  var up=v19CollUpkeep();
+  if(up>0) out.push({id:'v19cu', k:'컬렉션 유지·정비비', v:up, tag:'컬렉션'});
+  var ins=v19ArtUpkeep();
+  if(ins>0) out.push({id:'v19ai', k:'미술품·명품 보관·보험', v:ins, tag:'컬렉션'});
+  if(o.charity.level>0){
+    var cd=v19CharityDef(o.charity.level);
+    if(cd&&num(cd.monthly)>0) out.push({id:'v19ch', k:cd.name+' 기부·운영비', v:num(cd.monthly), tag:'자선'});
+  }
+}
+function v19TaxReliefPct(){
+  if(!S||!S.v19||!S.v19.charity) return 0;
+  var ch=S.v19.charity, pct=0;
+  if(ch.level>0){ var cd=v19CharityDef(ch.level); if(cd) pct+=num(cd.tax,0); }
+  if(num(ch.donated,0)>=100000000000) pct+=0.01;
+  return clamp(pct,0,0.15);
+}
+function v19CheckTitles(){
+  var o=v19s(), got=[];
+  function has(fn){ return o.coll.some(fn); }
+  function cond(id){
+    if(id==='sharing1') return o.charity.donated>0||o.charity.level>0;
+    if(id==='noblesse') return o.charity.level>=2||o.charity.donated>=100000000000;
+    if(id==='mesena') return o.charity.level>=3;
+    if(id==='super3') return o.coll.filter(function(x){ var d=v19CollDef(x.id); return x.kind==='coll'&&d&&(d.cat==='supercar'||d.cat==='hypercar'); }).length>=3;
+    if(id==='jet1') return has(function(x){ var d=v19CollDef(x.id); return x.kind==='coll'&&d&&d.cat==='jet'; });
+    if(id==='sea1') return has(function(x){ return x.kind==='coll'&&x.id==='yacht_mega'; });
+    if(id==='art3') return o.coll.filter(function(x){ return x.kind==='art'&&!x.fake; }).length>=3;
+    return false;
+  }
+  V19_TITLES.forEach(function(t){
+    if(o.titles[t.id]) return;
+    if(cond(t.id)){
+      o.titles[t.id]=S.day;
+      addRep(num(t.rep,0));
+      got.push(t);
+      o.log.unshift({day:S.day, txt:'🏆 명예 칭호 — '+t.icon+' '+t.name, tone:'good'});
+      news('🏆 명예 칭호 획득 — '+t.icon+' '+t.name+' (인지도 +'+t.rep+')','good');
+    }
+  });
+  return got;
+}
+
+/* =========================================================================
+   🎓 자녀 교육 UI·액션
+   ========================================================================= */
+var V19_KID_LINES={
+  play:['“아빠 최고! 또 같이 놀자!”','아이가 폭소하며 매달립니다. 함께 보낸 시간이 마음에 쌓였어요.','“오늘 진짜 재밌었어!” 아이의 얼굴에 웃음꽃이 폈습니다.'],
+  study:['“이제 이 문제는 혼자 풀 수 있어요!” 아이가 뿌듯해합니다.','같이 앉아 문제를 풀자 집중력이 살아났습니다.','“설명해 주니 이해가 잘 돼요!”'],
+  career:['아이가 진지하게 미래를 이야기합니다. 대화가 깊어졌어요.','“나중에 아빠 같은 사람이 되고 싶어요.” 가슴이 뭉클합니다.','진로의 실마리를 함께 찾았습니다.'],
+  pocket:['“진짜 줘도 돼? 고마워!!” 아이가 환하게 웃습니다.','아이가 용돈을 저축통장에 넣으며 뿌듯해합니다.','“이걸로 친구랑 간식 먹을래!” 행복해 보입니다.'],
+  parent:['선생님이 “요즘 아이가 많이 성장했어요”라고 전했습니다.','담임 선생님과 깊은 이야기를 나눴습니다.','학교 생활에 대한 유용한 정보를 얻었습니다.'],
+  trip:['“평생 잊지 못할 것 같아!” 가족 모두가 행복한 추억을 만들었습니다.','여행 내내 웃음이 가득했습니다. 가족의 유대가 깊어졌어요.']
+};
+function v19ResSheet(title, quote, rows, tone){
+  var h='<h3>'+title+'</h3>';
+  h+='<div class="note '+(tone||'good')+'" style="margin-top:4px"><span class="ic">'+(tone==='bad'?'💧':'♥')+'</span><div>“'+esc(quote)+'”</div></div>';
+  (rows||[]).forEach(function(r){ h+=row(r[0],r[1],r[2]||''); });
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+}
+function v19KidFromEl(el){
+  var i=Number(el.getAttribute('data-i'));
+  var ks=S.family.kids||[];
+  var k=ks[i]; if(!k) return null;
+  v19EnsureKid(k);
+  return {k:k, i:i};
+}
+function v19KidGuard(k){
+  if(!k) return false;
+  if(k.custody==='spouse'){ toast('양육권이 배우자에게 있어 함께 지낼 수 없습니다','bad'); return false; }
+  return true;
+}
+ACT.v19KidTrack=function(el){
+  var o=v19KidFromEl(el); if(!o) return;
+  var k=o.k, tr=v19KidTrack(el.getAttribute('data-id'));
+  k.track=tr.id; k.eduStarted=true; k.lastInteract=S.day;
+  if(tr.id==='ivy'){
+    var a=num(k.age,0), want=(a>=18?3:(a>=13?2:(a>=7?1:0)));
+    if(num(k.abroad,0)<want) k.abroad=want;
+  }
+  v19KidLog(k,'🎓 교육 코스 등록 — '+tr.icon+' '+tr.name,'info');
+  news((k.name||'자녀')+' 교육 코스 — '+tr.icon+' '+tr.name+' ('+tr.perk+')','good');
+  toast((k.name||'자녀')+' — '+tr.icon+' '+tr.name+' 등록!','good');
+  save(true); render();
+};
+ACT.v19KidPlay=function(el){
+  var o=v19KidFromEl(el); if(!o||!v19KidGuard(o.k)) return;
+  var k=o.k; var cost=50000;
+  if(num(S.cash)<cost) return toast('놀이 비용 5만 원 부족','bad');
+  if(!useLifeAP(1)) return;
+  S.cash-=cost;
+  var bondG=Math.round(rnd(3.5,5.5)*10)/10;
+  k.stats.bond=clamp(num(k.stats.bond)+bondG,0,100);
+  k.stats.mental=clamp(num(k.stats.mental)+2,0,100);
+  S.health.mental=clamp(num(S.health.mental)+6,0,100);
+  S.health.fat=clamp(num(S.health.fat)-2,0,120);
+  k.lastInteract=S.day; k.eduStarted=true;
+  v19KidLog(k,'🎠 같이 놀아 주기 — 친밀도 +'+bondG,'good');
+  news((k.name||'자녀')+'와 같이 놀아 줌 — 친밀도 +'+bondG+' · 멘탈 +6','good');
+  save(true); render();
+  v19ResSheet('🎠 '+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||'자녀')+'와 놀이 시간', pick(V19_KID_LINES.play),
+    [['비용','5만 원','neg'],['친밀도','+'+bondG,'pos'],['자녀 멘탈','+2','pos'],['내 멘탈','+6','pos']],'good');
+};
+ACT.v19KidStudy=function(el){
+  var o=v19KidFromEl(el); if(!o||!v19KidGuard(o.k)) return;
+  var k=o.k;
+  if(!useLifeAP(1)) return;
+  var tr=v19KidTrack(k.track);
+  var sg=Math.round((2+rnd(0,1.2)+(tr.id==='gifted'?0.8:0))*10)/10;
+  k.stats.study=clamp(num(k.stats.study)+sg,0,100);
+  k.stats.bond=clamp(num(k.stats.bond)+1.2,0,100);
+  k.stats.mental=clamp(num(k.stats.mental)+0.5,0,100);
+  S.health.mental=clamp(num(S.health.mental)+2,0,100);
+  k.lastInteract=S.day; k.eduStarted=true;
+  v19KidLog(k,'📚 공부·숙제 봐 주기 — 학업 +'+sg,'good');
+  news((k.name||'자녀')+' 공부를 봐 줌 — 학업 +'+sg+' · 친밀도 +1.2','good');
+  save(true); render();
+  v19ResSheet('📚 '+esc(k.name||'자녀')+' 공부·숙제', pick(V19_KID_LINES.study),
+    [['여가 AP','-1',''],['학업','+'+sg,'pos'],['친밀도','+1.2','pos'],['자녀 멘탈','+0.5','pos']],'good');
+};
+ACT.v19KidCareer=function(el){
+  var o=v19KidFromEl(el); if(!o||!v19KidGuard(o.k)) return;
+  var k=o.k;
+  if(!useLifeAP(1)) return;
+  k.stats.bond=clamp(num(k.stats.bond)+2.5,0,100);
+  k.stats.biz=clamp(num(k.stats.biz)+2,0,100);
+  k.stats.mental=clamp(num(k.stats.mental)+2,0,100);
+  k.stats.lang=clamp(num(k.stats.lang)+0.8,0,100);
+  S.health.mental=clamp(num(S.health.mental)+3,0,100);
+  k.lastInteract=S.day; k.eduStarted=true;
+  v19KidLog(k,'🧭 진로 상담 — 경영 +2 · 멘탈 +2','good');
+  news((k.name||'자녀')+'와 진로 상담 — 친밀도 +2.5 · 경영 +2','good');
+  save(true); render();
+  v19ResSheet('🧭 '+esc(k.name||'자녀')+' 진로 상담', pick(V19_KID_LINES.career),
+    [['여가 AP','-1',''],['친밀도','+2.5','pos'],['경영','+2','pos'],['어학','+0.8','pos'],['자녀 멘탈','+2','pos']],'good');
+};
+ACT.v19KidPocket=function(el){
+  var o=v19KidFromEl(el); if(!o||!v19KidGuard(o.k)) return;
+  var k=o.k, i=o.i;
+  var h='<h3>💵 '+esc(k.name||'자녀')+'에게 용돈 주기</h3><p class="lead">얼마를 줄까요? 많이 줄수록 친밀도가 오르고, 아이가 저축할 수도 있습니다.</p>';
+  [[10000,'1만 원'],[100000,'10만 원'],[1000000,'100만 원']].forEach(function(x){
+    h+='<button class="issue-opt" data-act="v19KidPocketGive" data-i="'+i+'" data-amt="'+x[0]+'"><span class="oi">💵</span><div><div class="ol">'+x[1]+'</div><div class="on2">친밀도 +'+(x[0]===10000?1:x[0]===100000?4:9)+' · 자녀 멘탈 +'+(x[0]===10000?1:x[0]===100000?2:4)+'</div></div></button>';
+  });
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+};
+ACT.v19KidPocketGive=function(el){
+  var o=v19KidFromEl(el); if(!o||!v19KidGuard(o.k)) return;
+  var k=o.k, amt=Math.max(0,Math.floor(num(el.getAttribute('data-amt'))));
+  if(amt<=0) return;
+  if(num(S.cash)<amt) return toast('현금 '+short(amt)+'원 부족','bad');
+  S.cash-=amt; k.pocketTotal=num(k.pocketTotal)+amt;
+  var bg=amt>=1000000?9:amt>=100000?4:1, mg=amt>=1000000?4:amt>=100000?2:1;
+  k.stats.bond=clamp(num(k.stats.bond)+bg,0,100);
+  k.stats.mental=clamp(num(k.stats.mental)+mg,0,100);
+  k.lastInteract=S.day; k.eduStarted=true;
+  if(num(k.age,0)>=8&&chance(0.4)) k.stats.mental=clamp(num(k.stats.mental)+1,0,100);
+  v19KidLog(k,'💵 용돈 '+short(amt)+'원 — 친밀도 +'+bg,'good');
+  news((k.name||'자녀')+'에게 용돈 '+short(amt)+'원 — 친밀도 +'+bg+' · 멘탈 +'+mg,'good');
+  save(true); render();
+  v19ResSheet('💵 용돈 '+short(amt)+'원', pick(V19_KID_LINES.pocket),
+    [['지출','-'+short(amt)+'원','neg'],['친밀도','+'+bg,'pos'],['자녀 멘탈','+'+mg,'pos']],'good');
+};
+ACT.v19KidParentMeet=function(el){
+  var o=v19KidFromEl(el); if(!o||!v19KidGuard(o.k)) return;
+  var k=o.k;
+  if(S.day-num(k.parentMeetDay,-99)<20) return toast('학부모 상담은 20일마다 가능합니다','info');
+  if(!useLifeAP(1)) return;
+  k.parentMeetDay=S.day; k.lastInteract=S.day; k.eduStarted=true;
+  var tr=v19KidTrack(k.track);
+  k.stats.study=clamp(num(k.stats.study)+1.6,0,100);
+  k.stats.mental=clamp(num(k.stats.mental)+1,0,100);
+  k.stats.bond=clamp(num(k.stats.bond)+1,0,100);
+  v19KidLog(k,'🏫 학부모 상담 — 학업 +1.6','info');
+  news((k.name||'자녀')+' 학부모 상담 — '+tr.name+' 과정 피드백 (학업 +1.6)','good');
+  save(true); render();
+  v19ResSheet('🏫 '+esc(k.name||'자녀')+' 학부모 상담', pick(V19_KID_LINES.parent),
+    [['현재 코스',tr.icon+' '+esc(tr.name)],['학업','+1.6','pos'],['친밀도','+1','pos'],['자녀 멘탈','+1','pos']],'good');
+};
+function v19TripCost(){ return 5000000+2000000*selfKids().length; }
+ACT.v19FamilyTrip=function(){
+  var o=v19s();
+  if(!S.family.married||!S.family.spouse) return toast('가족 해외여행은 결혼 후에 다녀올 수 있습니다','bad');
+  var sk=selfKids(); if(!sk.length) return toast('함께 떠날 자녀가 없습니다','bad');
+  if(S.day-num(o.love.tripDay,-99)<60) return toast('가족 여행은 60일마다 다녀올 수 있습니다','info');
+  var cost=v19TripCost();
+  if(num(S.cash)<cost) return toast('여행 경비 '+short(cost)+'원 부족','bad');
+  if(!useLifeAP(2)) return;
+  S.cash-=cost; o.love.tripDay=S.day;
+  sk.forEach(function(k){ v19EnsureKid(k); k.stats.bond=clamp(num(k.stats.bond)+6,0,100); k.stats.mental=clamp(num(k.stats.mental)+6,0,100);
+    k.stats.lang=clamp(num(k.stats.lang)+1.5,0,100); k.lastInteract=S.day; k.eduStarted=true; v19KidLog(k,'✈️ 가족 해외여행 — 친밀도 +6 · 멘탈 +6','good'); });
+  S.family.spouse.love=clamp(num(S.family.spouse.love,60)+5,0,100);
+  S.family.lastCoupleDay=S.day;
+  S.health.mental=clamp(num(S.health.mental)+15,0,100);
+  S.health.fat=clamp(num(S.health.fat)-4,0,120);
+  news('✈️ 가족 해외여행 — '+sk.length+'명 자녀 친밀도 +6 · 배우자 호감 +5 · 멘탈 +15','good');
+  save(true); render();
+  v19ResSheet('✈️ 가족 해외여행', pick(V19_KID_LINES.trip),
+    [['경비','-'+short(cost)+'원','neg'],['자녀 친밀도','+6 (전원)','pos'],['자녀 어학','+1.5','pos'],['배우자 호감','+5','pos'],['내 멘탈','+15','pos']],'good');
+};
+
+/* ---------------- 자녀 이벤트 ---------------- */
+function v19QueueEvent(){
+  if(!S||!S.v19||!S.v19.kidEvent) return;
+  if(typeof setTimeout!=='function') return;
+  setTimeout(function(){
+    try{ if(S&&S.v19&&S.v19.kidEvent&&!hasSheet()) ACT.v19KidEventSheet(); }catch(e){}
+  },480);
+}
+ACT.v19KidEventSheet=function(){
+  var o=v19s(), ke=o.kidEvent; if(!ke) return;
+  var ks=S.family.kids||[], k=ks[ke.ki];
+  if(!k){ o.kidEvent=null; render(); return; }
+  var ev=v19KidEventDef(ke.eid);
+  if(!ev){ o.kidEvent=null; render(); return; }
+  var h='<h3>📣 '+esc(k.name||'자녀')+' — '+ev.title+'</h3><p class="lead">'+esc(ev.body)+'</p>';
+  ev.opts.forEach(function(op,i){
+    h+='<button class="issue-opt" data-act="v19KidEventChoice" data-c="'+i+'"><span class="oi">'+(op.cost?'💰':'✨')+'</span><div><div class="ol">'+esc(op.t)+(op.cost?' <span class="tag gold">'+short(op.cost)+'</span>':'')+'</div><div class="on2">'+esc(v19EffectText(op.eff))+'</div></div></button>';
+  });
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">나중에 고르기</button>';
+  openSheet(h);
+};
+function v19EffectText(eff){
+  if(!eff) return '';
+  var out=[];
+  var map={study:'학업',biz:'경영',lang:'어학',art:'예술',bond:'친밀도',mental:'멘탈'};
+  for(var k in map) if(num(eff[k])!==0) out.push(map[k]+' '+(eff[k]>0?'+':'')+eff[k]);
+  if(eff.artPrize) out.push('대회 입상 도전');
+  return out.join(' · ')||'변화 없음';
+}
+ACT.v19KidEventChoice=function(el){
+  var o=v19s(), ke=o.kidEvent; if(!ke) return;
+  var ks=S.family.kids||[], k=ks[ke.ki]; var ev=v19KidEventDef(ke.eid);
+  if(!k||!ev){ o.kidEvent=null; closeSheet(); render(); return; }
+  var i=Number(el.getAttribute('data-c'));
+  var op=ev.opts[i]; if(!op) return;
+  if(num(op.cost)>0&&num(S.cash)<num(op.cost)) return toast('현금 '+short(op.cost)+'원 부족','bad');
+  v19EnsureKid(k);
+  if(num(op.cost)>0) S.cash-=num(op.cost);
+  var eff=op.eff||{};
+  V19_KID_STATS.forEach(function(st){ if(num(eff[st.id])!==0) k.stats[st.id]=clamp(num(k.stats[st.id])+num(eff[st.id]),0,100); });
+  var extra='';
+  if(eff.artPrize){
+    var p=clamp(0.25+num(k.stats.art)/200,0.2,0.85);
+    if(chance(p)){
+      var prize=Math.round(rnd(300000,3000000)/10000)*10000;
+      S.cash+=prize; extra=' · 🏆 입상 상금 '+short(prize)+'원';
+      addRep(2);
+      news('🏆 '+(k.name||'자녀')+' 대회 입상! 상금 '+short(prize)+'원 · 인지도 +2','good');
+    } else extra=' · 아쉽게 입상은 못 했지만 좋은 경험이었습니다';
+  }
+  if(num(op.cost)>0) k.lastInteract=S.day;
+  k.eduStarted=true; k.lastInteract=S.day;
+  v19KidLog(k, ev.title+' — '+op.t+' / '+op.res+extra, 'good');
+  news('📣 '+(k.name||'자녀')+' '+ev.title+' — '+v19EffectText(eff)+(num(op.cost)>0?' · 비용 '+short(op.cost)+'원':'')+extra,'good');
+  o.kidEvent=null;
+  save(true); render();
+  var rows=[];
+  if(num(op.cost)>0) rows.push(['비용','-'+short(op.cost)+'원','neg']);
+  var map={study:'학업',biz:'경영',lang:'어학',art:'예술',bond:'친밀도',mental:'멘탈'};
+  for(var kk in map){ if(num(eff[kk])!==0) rows.push([map[kk],(eff[kk]>0?'+':'')+eff[kk],eff[kk]>0?'pos':'neg']); }
+  v19ResSheet('📣 '+ev.title, op.res+extra, rows, 'good');
+};
+
+/* =========================================================================
+   💕 연인·배우자 상호작용
+   ========================================================================= */
+var V19_CONFLICTS={
+  busy:{icon:'⏰', name:'바쁜 일정으로 소홀', short:'바쁜 일정으로 서운함', body:'요즘 너무 바빠서 연락도 데이트도 뜸했습니다. 상대가 서운해합니다.'},
+  neglect:{icon:'🥀', name:'오랜 방치', short:'오랜 방치로 거리감', body:'마지막 데이트 이후 한참이 지났습니다. 대화가 어색해졌어요.'},
+  money:{icon:'💸', name:'돈 문제', short:'생활비·지출 문제', body:'이번 달 지출을 두고 의견이 부딪혔습니다.'},
+  jealousy:{icon:'😤', name:'질투·오해', short:'주변 이성 문제로 신경전', body:'사소한 오해로 감정이 상했습니다.'}
+};
+function v19ConflictDef(kind){ return V19_CONFLICTS[kind]||V19_CONFLICTS.busy; }
+function v19Partner(){
+  if(!S||!S.family) return null;
+  if(S.family.married&&S.family.spouse) return S.family.spouse;
+  if(S.family.dating) return S.family.dating;
+  return null;
+}
+function v19PartnerMarried(){ return !!(S.family.married&&S.family.spouse); }
+function v19AnnivInfo(p){
+  if(!p) return {nextIn:100, today:false, cycle:0};
+  var base=v19PartnerMarried()?num(S.family.marriedDay,0):num(p.meetDay,0);
+  var d=Math.max(0,S.day-base);
+  if(d===0&&base===0) d=100; /* 아직 기념일 없음 */
+  var rem=d%100;
+  var today=(d>=100&&(rem<=2||rem>=98));
+  var nextIn=rem===0?0:100-rem;
+  return {nextIn:today?0:nextIn, today:today, cycle:Math.floor(d/100)};
+}
+function v19LoveMonthly(){
+  var p=v19Partner(), o=v19s();
+  if(!p){ o.love.conflict=null; return; }
+  var pid=p.name||'';
+  if(o.love.conflict&&o.love.conflict.pid!==pid) o.love.conflict=null;
+  var mar=v19PartnerMarried();
+  var last=mar?num(S.family.lastCoupleDay,S.family.marriedDay||0):num(p.lastDateDay,-99);
+  var idle=S.day-last;
+  if(o.love.conflict){
+    if(S.day-num(o.love.conflict.day,0)>60){ o.love.conflict=null; p.love=clamp(num(p.love,60)+2,0,100); news('⏳ 시간이 약이 되어 갈등이 자연스레 풀렸습니다','info'); }
+    else p.love=clamp(num(p.love,60)-1.5,0,100);
+  } else if(chance(idle>45?0.40:(num(p.love,60)<35?0.18:0.05))){
+    var kind=idle>45?(chance(0.5)?'neglect':'busy'):pick(['busy','neglect','money','jealousy']);
+    p.love=clamp(num(p.love,60)-rnd(2,5),0,100);
+    o.love.conflict={kind:kind, day:S.day, pid:pid};
+    news('💢 '+(p.name||'연인')+' 님과 작은 갈등 — '+v19ConflictDef(kind).short+' (화해가 필요합니다)','warn');
+  }
+}
+function v19MakeConflict(kind, p){
+  p=p||v19Partner(); if(!p) return null;
+  var o=v19s();
+  kind=kind||pick(['busy','neglect','money','jealousy']);
+  o.love.conflict={kind:kind, day:S.day, pid:p.name||''};
+  p.love=clamp(num(p.love,60)-3,0,100);
+  news('💢 '+(p.name||'연인')+' 님과 작은 갈등 — '+v19ConflictDef(kind).short+' (화해가 필요합니다)','warn');
+  return o.love.conflict;
+}
+ACT.v19Date=function(el){
+  var p=v19Partner(); if(!p) return toast('먼저 연인이나 배우자를 만나세요','bad');
+  var c=v19DateDef(el.getAttribute('data-id'));
+  var ap=c.id==='lux_trip'?2:1;
+  if(num(S.cash)<c.cost) return toast('데이트 경비 '+short(c.cost)+'원 부족','bad');
+  if(!useLifeAP(ap)) return;
+  S.cash-=c.cost;
+  var pers=v16PersOf(p), fit=c.fit[pers]||1;
+  var o=v19s();
+  var repeat=(o.love.lastCourse===c.id)?num(o.love.repeat,0)+1:0;
+  var gain=Math.max(1,Math.round(c.love*fit*(repeat>=2?0.55:1)));
+  if(v16OutfitOf(p)) gain+=1;
+  p.love=clamp(num(p.love,60)+gain,0,100);
+  p.lastDateDay=S.day; p.dateCount=num(p.dateCount,0)+1;
+  var mar=v19PartnerMarried();
+  if(mar) S.family.lastCoupleDay=S.day;
+  S.health.mental=clamp(num(S.health.mental)+c.happy,0,100);
+  S.health.fat=clamp(num(S.health.fat)-4,0,120);
+  if(o.love.conflict&&o.love.conflict.pid===(p.name||'')&&fit>=1.3&&chance(0.5)){
+    o.love.conflict=null; news('💕 좋은 데이트로 갈등이 풀렸습니다','good');
+  }
+  o.love.lastCourse=c.id; o.love.repeat=repeat; o.love.dateCount++;
+  var pr=persDef(pers);
+  var quote;
+  if(fit>=1.5&&repeat<2) quote=pick(['“여기 진짜 좋다… 나를 이렇게 잘 아는 사람이 또 있을까?”','“완벽했어! 역시 분위기를 아는 사람이야.”',pr.short+' 성향에 딱 맞는 코스였어요. 눈이 반짝입니다.']);
+  else if(fit>=0.9&&repeat<2) quote=pick(['“오늘 즐거웠어! 다음엔 어디 갈까?”','“좋았어. 시간이 금방 가네.”']);
+  else if(repeat>=2) quote='“또 '+c.name+'이야? 다음엔 다른 곳도 가고 싶어…”';
+  else quote='“음… 나쁘지 않았어. 근데 다음엔 다른 곳도 가 보자.”';
+  var tone=gain>=10?'good':(gain<=2?'warn':'good');
+  news((p.name||'연인')+' 님과 '+c.name+' — 호감 +'+gain+' · 멘탈 +'+c.happy+(repeat>=2?' (같은 코스 반복)':''),tone);
+  save(true); render();
+  v19ResSheet(c.icon+' '+esc(c.name)+' — '+esc(p.name||'연인'), quote,
+    [['경비','-'+short(c.cost)+'원','neg'],['호감도','+'+gain+' → '+Math.round(p.love)+' / 100','pos'],['내 멘탈','+'+c.happy,'pos'],['성향 궁합','×'+fit+' ('+pr.icon+' '+esc(pr.short)+')','']],tone);
+};
+ACT.v19Gift=function(el){
+  var p=v19Partner(); if(!p) return toast('먼저 연인이나 배우자를 만나세요','bad');
+  var g=v19GiftDef(el.getAttribute('data-id'));
+  if(num(S.cash)<g.price) return toast('현금 부족 — '+short(g.price)+'원 필요','bad');
+  S.cash-=g.price;
+  var pers=v16PersOf(p), fit=g.fit[pers]||1;
+  var ai=v19AnnivInfo(p);
+  var anniv=ai.today&&p.v19AnnivCycle!==ai.cycle;
+  if(anniv) p.v19AnnivCycle=ai.cycle;
+  var gain=Math.round(g.love*fit*(anniv?1.5:1));
+  p.love=clamp(num(p.love,60)+gain,0,100);
+  p.lastGiftDay=S.day; p.giftCount=num(p.giftCount,0)+1;
+  var o=v19s(); o.love.lastGiftDay=S.day; o.love.giftCount++;
+  if(num(g.rep)>0) addRep(num(g.rep));
+  S.health.mental=clamp(num(S.health.mental)+Math.min(6,Math.round(gain/4)),0,100);
+  var pr=persDef(pers);
+  var quote;
+  if(fit>=1.5) quote=pick(['“세상에… 이걸 진짜 사 준 거야? 평생 간직할게!”','“역시 내 마음을 아는구나! 최고야!”']);
+  else if(fit>=0.9) quote=pick(['“고마워! 마음이 느껴져.”','“잘 쓸게. 고마워.”']);
+  else quote='“고마워… 근데 나는 이런 거보다 마음이 더 좋아.”';
+  if(anniv) quote='“기념일인데 잊지 않았구나!” '+quote;
+  var tone=fit>=0.9?'good':'warn';
+  news((p.name||'연인')+' 님에게 '+g.name+'('+short(g.price)+'원) 선물 — 호감 +'+gain+(anniv?' · 기념일 ×1.5':'')+(num(g.rep)>0?' · 인지도 +'+g.rep:''),tone);
+  save(true); render();
+  v19ResSheet(g.icon+' '+esc(g.name)+' 선물', quote,
+    [['지출','-'+short(g.price)+'원','neg'],['호감도','+'+gain+' → '+Math.round(p.love)+' / 100','pos'],['성향','×'+fit+' ('+pr.icon+' '+esc(pr.short)+')',''],['기념일',anniv?'적중! ×1.5':'다음 '+ai.nextIn+'일 후',anniv?'gold':'']],tone);
+};
+ACT.v19DeepTalk=function(){
+  var p=v19Partner(); if(!p) return toast('먼저 연인이나 배우자를 만나세요','bad');
+  var o=v19s();
+  if(o.love.talkDay===S.day) return toast('오늘은 이미 깊은 대화를 나눴습니다','info');
+  if(!useLifeAP(1)) return;
+  o.love.talkDay=S.day;
+  var gain=num(p.love,60)<50?7:5;
+  p.love=clamp(num(p.love,60)+gain,0,100);
+  S.health.mental=clamp(num(S.health.mental)+10,0,100);
+  S.health.fat=clamp(num(S.health.fat)-4,0,120);
+  var pers=v16PersOf(p);
+  var quotes={homey:'“고민 털어놔 줘서 고마워. 우리 천천히 같이 해결하자.”',
+    luxury:'“오늘 얘기 나누면서 너를 더 신뢰하게 됐어. 다음엔 맛있는 거 먹으러 가자.”',
+    career:'“그 고민, 나도 비슷한 걸 겪어 봤어. 같이 정리해 보자.”',
+    artsy:'“네 속얘기를 들으니 마음이 가까워진 느낌이야.”',
+    celebrity:'“바쁜데도 내 얘기 끝까지 들어 줘서 진짜 고마워.”'};
+  var quote=quotes[pers]||quotes.homey;
+  if(o.love.conflict&&o.love.conflict.pid===(p.name||'')&&chance(0.25)) o.love.conflict=null;
+  news((p.name||'연인')+' 님과 깊은 대화 — 호감 +'+gain+' · 멘탈 +10','good');
+  save(true); render();
+  v19ResSheet('☕ '+esc(p.name||'연인')+'와 깊은 대화', quote,
+    [['여가 AP','-1',''],['호감도','+'+gain,'pos'],['내 멘탈','+10','pos'],['피로','-4','pos']],'good');
+};
+function v19ApplyRevBuff(mul, days){
+  var n=0;
+  function ap(b){
+    if(!b||b.sold) return;
+    var cur=(num(b.revUntil,0)>S.day)?num(b.revMod,1):1;
+    b.revMod=clamp(Math.max(cur,1+mul),0.5,2.5);
+    b.revUntil=S.day+days; n++;
+  }
+  (S.biz||[]).forEach(ap);
+  if(S.famBiz) ap(S.famBiz);
+  return n;
+}
+ACT.v19BizAdvice=function(){
+  var p=v19Partner(); if(!p) return toast('먼저 연인이나 배우자를 만나세요','bad');
+  var o=v19s();
+  if(S.day-num(o.love.adviceDay,-99)<15) return toast('사업 조언은 15일마다 들을 수 있습니다 (다음 '+Math.max(0,15-(S.day-num(o.love.adviceDay,-99)))+'일 후)','info');
+  if(!useLifeAP(1)) return;
+  o.love.adviceDay=S.day;
+  var pers=v16PersOf(p);
+  var mul=pers==='career'?0.07:0.04;
+  var n=v19ApplyRevBuff(mul,20);
+  p.love=clamp(num(p.love,60)+3,0,100);
+  var quote, rows=[['여가 AP','-1','']];
+  if(n>0){
+    quote=pers==='career'?'“이번 분기 원가 구조를 이렇게 바꿔 봐. 내가 계산해 봤어.”':'“요즘 손님들이 이런 걸 좋아하더라. 한번 시도해 봐.”';
+    rows.push(['적용 사업체',n+'곳','']); rows.push(['매출 버프','+'+Math.round(mul*100)+'% · 20일','pos']); rows.push(['호감도','+3','pos']);
+    news('💼 '+(p.name||'연인')+' 사업 조언 — 사업체 '+n+'곳 매출 +'+Math.round(mul*100)+'% (20일)','good');
+  } else if(S.job){
+    S.job.perf=clamp(num(S.job.perf)+3,0,100); S.spec.perf=clamp(num(S.spec.perf)+1,0,100);
+    quote='“회사 일은 이렇게 정리해 봐. 너なら 잘할 수 있어.”';
+    rows.push(['직무 성과','+3','pos']); rows.push(['스펙 성과','+1','pos']); rows.push(['호감도','+3','pos']);
+    news('💼 '+(p.name||'연인')+' 조언 — 직무 성과 +3 · 스펙 성과 +1','good');
+  } else {
+    S.health.mental=clamp(num(S.health.mental)+8,0,100); addNetwork(1);
+    quote='“아직 사업은 없지만, 나중에 꼭 해 봐. 나는 응원할게.”';
+    rows.push(['내 멘탈','+8','pos']); rows.push(['인맥','+1','pos']); rows.push(['호감도','+3','pos']);
+    news('💼 '+(p.name||'연인')+'와 사업 구상 — 멘탈 +8 · 인맥 +1','good');
+  }
+  save(true); render();
+  v19ResSheet('💼 '+esc(p.name||'연인')+'에게 사업 조언 듣기', quote, rows, 'good');
+};
+ACT.v19Resolve=function(el){
+  var p=v19Partner(); if(!p) return toast('먼저 연인이나 배우자를 만나세요','bad');
+  var o=v19s(), cf=o.love.conflict;
+  if(!cf||cf.pid!==(p.name||'')) return toast('해결할 갈등이 없습니다','info');
+  var c=el.getAttribute('data-c');
+  var resolved=false, gain=0, quote='', title='', cost=0;
+  if(c==='apology'){
+    if(!useLifeAP(1)) return;
+    var ok=chance(clamp(0.62+num(p.love,60)/300,0.5,0.95));
+    title='🙇 진심 어린 사과';
+    if(ok){ resolved=true; gain=4; quote='“알아줘서 고마워. 나도 너무 예민했던 것 같아.”'; }
+    else { gain=2; quote='“아직 마음이 다 풀린 건 아니야… 시간이 좀 필요해.”'; }
+  } else if(c==='gift'){
+    cost=5000000; title='🎁 선물로 달래기';
+    if(num(S.cash)<cost) return toast('현금 '+short(cost)+'원 부족','bad');
+    S.cash-=cost; resolved=true; gain=10; quote='“이런 걸 준비했어? 마음이 풀렸어. 다음엔 말로도 해 줘.”';
+  } else if(c==='trip'){
+    cost=3000000; title='✈️ 여행으로 달래기';
+    if(num(S.cash)<cost) return toast('현금 '+short(cost)+'원 부족','bad');
+    if(!useLifeAP(1)) return;
+    S.cash-=cost; S.health.mental=clamp(num(S.health.mental)+8,0,100);
+    if(v19PartnerMarried()) S.family.lastCoupleDay=S.day;
+    p.lastDateDay=S.day; resolved=true; gain=7; quote='“이런 여행을 준비하다니… 우리 다시 시작하자.”';
+  } else if(c==='talk'){
+    if(!useLifeAP(1)) return;
+    title='💬 대화로 풀기';
+    var ok2=chance(clamp(0.52+num(p.love,60)/260,0.4,0.92));
+    if(ok2){ resolved=true; gain=5; quote='“얘기해 줘서 다행이야. 서로 오해가 있었네.”'; }
+    else { gain=-1; S.health.mental=clamp(num(S.health.mental)-2,0,100); quote='“지금은 말해도 감정만 상할 것 같아. 나중에 얘기하자.”'; }
+  } else return;
+  p.love=clamp(num(p.love,60)+gain,0,100);
+  if(resolved) o.love.conflict=null;
+  news(title+' — '+(p.name||'연인')+' 호감 '+(gain>=0?'+':'')+gain+(resolved?' · 갈등 해소':' · 갈등 지속'),resolved?'good':'warn');
+  save(true); render();
+  var rows=[];
+  if(cost>0) rows.push(['지출','-'+short(cost)+'원','neg']);
+  rows.push(['호감도',(gain>=0?'+':'')+gain+' → '+Math.round(p.love)+' / 100',gain>=0?'pos':'neg']);
+  rows.push(['갈등',resolved?'해소 ❤️':'아직 남아 있음',resolved?'pos':'neg']);
+  v19ResSheet(title, quote, rows, resolved?'good':'warn');
+};
+
+/* =========================================================================
+   🫂 친구·인맥 상호작용
+   ========================================================================= */
+function v19Friend(id){
+  var o=v19s();
+  for(var i=0;i<o.friends.length;i++) if(o.friends[i].id===id) return o.friends[i];
+  return o.friends[0];
+}
+ACT.v19PickFriend=function(el){
+  UI.v19friend=el.getAttribute('data-id');
+  render();
+};
+ACT.v19FriendMeet=function(el){
+  var f=v19Friend(el.getAttribute('data-id')), d=v19FriendDef(f.id), kind=el.getAttribute('data-kind');
+  var cfg={drink:{cost:100000,ap:1,trust:[5,8],mental:8,fat:5,net:1,rep:0,label:'술자리·저녁 식사'},
+    golf:{cost:1500000,ap:1,trust:[8,12],mental:6,fat:6,net:3,rep:1,label:'골프·라운딩'},
+    trip:{cost:4000000,ap:2,trust:[12,16],mental:18,fat:2,net:2,rep:1,label:'여행 같이 가기'}}[kind];
+  if(!cfg) return;
+  if(num(S.cash)<cfg.cost) return toast(cfg.label+' 경비 '+short(cfg.cost)+'원 부족','bad');
+  if(!useLifeAP(cfg.ap)) return;
+  S.cash-=cfg.cost;
+  var tg=Math.round(rnd(cfg.trust[0],cfg.trust[1]));
+  f.trust=clamp(num(f.trust)+tg,0,100);
+  f.lastMeet=S.day; f.meets=num(f.meets,0)+1; f.sulky=false;
+  S.health.mental=clamp(num(S.health.mental)+cfg.mental,0,100);
+  S.health.fat=clamp(num(S.health.fat)+cfg.fat,0,120);
+  addNetwork(cfg.net);
+  if(cfg.rep>0) addRep(cfg.rep);
+  var quote=pick(V19_MEETS[kind]||V19_MEETS.drink);
+  news(d.name+'와 '+cfg.label+' — 신뢰 +'+tg+' · 인맥 +'+cfg.net+' · 멘탈 +'+cfg.mental,'good');
+  save(true); render();
+  v19ResSheet(d.emoji+' '+esc(d.name)+'와 '+esc(cfg.label), quote,
+    [['경비','-'+short(cfg.cost)+'원','neg'],['신뢰도','+'+tg+' → '+Math.round(f.trust),'pos'],['인맥','+'+cfg.net,'pos'],['내 멘탈','+'+cfg.mental,'pos']],'good');
+};
+ACT.v19FriendTip=function(el){
+  var f=v19Friend(el.getAttribute('data-id')), d=v19FriendDef(f.id);
+  if(S.day-num(f.lastTipDay,-99)<8) return toast('정보는 8일마다 들을 수 있습니다 ('+(8-(S.day-num(f.lastTipDay,-99)))+'일 후)','info');
+  var tip=pick(V19_TIPS), o=v19s();
+  o.tip={fid:f.id, id:tip.id};
+  var h='<h3>📈 '+esc(d.name)+'의 투자 정보</h3><p class="lead">'+esc(d.desc)+' — 눈을 반짝이며 귀띔을 꺼냅니다.</p>';
+  h+='<div class="issue-card"><div class="issue-h">'+esc(tip.title)+'</div><div class="issue-b">'+esc(tip.body)+'</div></div>';
+  h+='<div class="mini" style="margin:8px 0 4px">얼마를 투자할까요? 정보가 진짜인지 함정인지는 결과가 나와야 알 수 있습니다.</div>';
+  [10000000,100000000,500000000].forEach(function(amt){
+    h+='<button class="issue-opt" data-act="v19TipInvest" data-amt="'+amt+'"><span class="oi">'+(amt>=500000000?'💎':amt>=100000000?'💰':'💵')+'</span><div><div class="ol">'+short(amt)+'원 투자</div><div class="on2">'+(num(S.cash)>=amt?'현금 보유':('<b class="neg">현금 부족</b>'))+'</div></div></button>';
+  });
+  h+='<button class="btn ghost full" data-act="v19TipPass" style="margin-top:8px">🙅 패스한다 (안전)</button>';
+  openSheet(h);
+};
+ACT.v19TipInvest=function(el){
+  var o=v19s(), tp=o.tip; if(!tp) return toast('진행 중인 투자 정보가 없습니다','bad');
+  var amt=Math.max(0,Math.floor(num(el.getAttribute('data-amt'))));
+  if(amt<=0) return;
+  if(num(S.cash)<amt) return toast('현금 '+short(amt)+'원 부족','bad');
+  var tip=v19TipDef(tp.id), f=v19Friend(tp.fid), d=v19FriendDef(f.id);
+  S.cash-=amt; f.lastTipDay=S.day; o.tip=null;
+  var mult, line, tone;
+  if(tip.legit){
+    var r=Math.random();
+    if(r<0.55){ mult=rnd(1.3,2.2); line='💹 대박! 정보가 정확했습니다 — 투자금이 '+mult.toFixed(2)+'배로 불었습니다.'; tone='good'; f.trust=clamp(num(f.trust)+2,0,100); }
+    else if(r<0.78){ mult=rnd(0.95,1.15); line='🙂 무사히 회수 — 큰 수익은 없었지만 본전은 챙겼습니다.'; tone='info'; }
+    else { mult=rnd(0.55,0.9); line='📉 예상 밖의 악재 — 일부 손실을 봤습니다.'; tone='warn'; f.trust=clamp(num(f.trust)-1,0,100); }
+  } else {
+    var r2=Math.random();
+    if(r2<0.08){ mult=rnd(1.05,1.2); line='😅 눈치껏 조기 회수 — 간신히 본전을 건졌습니다.'; tone='info'; }
+    else { mult=rnd(0.05,0.3); line='💥 함정이었습니다! 정보의 실체는 폭탄이었고 원금 대부분이 사라졌습니다.'; tone='bad'; f.trust=clamp(num(f.trust)-7,0,100); }
+  }
+  var back=Math.round(amt*mult), profit=back-amt;
+  S.cash+=back;
+  if(profit>=0){ addRep(1); } else { S.health.mental=clamp(num(S.health.mental)-Math.min(10,Math.round(-profit/Math.max(1,amt)*20)),0,100); }
+  news(tip.title+' 투자 '+(profit>=0?'성공':'손실')+' — 투자금 '+short(amt)+'원 → 회수 '+short(back)+'원 ('+signedWon(profit)+')',profit>=0?'good':'bad');
+  save(true); render();
+  v19ResSheet('📈 투자 결과 — '+esc(tip.title), line,
+    [['투자금','-'+short(amt)+'원','neg'],['회수금','+'+short(back)+'원','pos'],['손익',signedWon(profit),profit>=0?'pos':'neg'],['신뢰도',Math.round(f.trust)+' / 100',f.trust>=60?'pos':'']],tone);
+};
+ACT.v19TipPass=function(){
+  var o=v19s(), tp=o.tip; if(!tp){ closeSheet(); return; }
+  var f=v19Friend(tp.fid), d=v19FriendDef(f.id);
+  f.lastTipDay=S.day; o.tip=null;
+  toast('패스했습니다 — 신중한 판단이죠','info');
+  save(true); render(); closeSheet();
+  news(d.name+'의 투자 정보를 패스 — “에이, 아깝게…”','info');
+};
+ACT.v19LoanSheet=function(el){
+  var f=v19Friend(el.getAttribute('data-id')), d=v19FriendDef(f.id);
+  var h='<h3>💸 '+esc(d.name)+'에게 돈 빌려주기</h3><p class="lead">약속한 40일 뒤 원금의 3% 이자와 함께 돌려받습니다. 신뢰가 낮거나 신용이 낮으면 떼일 위험이 커집니다.</p>';
+  h+=row('현재 신뢰도',Math.round(f.trust)+' / 100',f.trust>=60?'pos':'');
+  h+=row('미상환 위험',Math.round((1-clamp(0.55+f.trust/200+num(S.credit,600)/3000,0.35,0.95))*100)+'%',f.trust<45?'neg':'');
+  [1000000,10000000,100000000].forEach(function(amt){
+    h+='<button class="issue-opt" data-act="v19LoanGive" data-fid="'+f.id+'" data-amt="'+amt+'"><span class="oi">💸</span><div><div class="ol">'+short(amt)+'원</div><div class="on2">40일 후 '+short(Math.round(amt*1.03))+'원 약속 · 신뢰 +'+(amt>=100000000?12:amt>=10000000?8:4)+'</div></div></button>';
+  });
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+};
+ACT.v19LoanGive=function(el){
+  var f=v19Friend(el.getAttribute('data-fid'));
+  var amt=Math.max(0,Math.floor(num(el.getAttribute('data-amt'))));
+  if(amt<=0) return;
+  if(num(S.cash)<amt) return toast('현금 '+short(amt)+'원 부족','bad');
+  S.cash-=amt;
+  var o=v19s();
+  o.loansOut.push({id:uid('ln'), fid:f.id, name:v19FriendDef(f.id).name, amt:amt, remain:amt, due:S.day+40, day:S.day, miss:0});
+  var tg=amt>=100000000?12:amt>=10000000?8:4;
+  f.trust=clamp(num(f.trust)+tg,0,100); f.loansTotal=num(f.loansTotal)+amt; f.lastMeet=S.day; f.sulky=false;
+  news(v19FriendDef(f.id).name+'에게 '+short(amt)+'원 대여 — 40일 후 3% 이자 상환 약속 · 신뢰 +'+tg,'good');
+  save(true); render(); closeSheet();
+  v19ResSheet('💸 '+short(amt)+'원 대여', '“정말 고마워! 약속한 날 꼭 갚을게.”',
+    [['대여금','-'+short(amt)+'원','neg'],['상환 예정일',dateFull(S.day+40)+' · '+short(Math.round(amt*1.03))+'원',''],['신뢰도','+'+tg+' → '+Math.round(f.trust),'pos']],'good');
+};
+ACT.v19FriendCollect=function(el){
+  var o=v19s(), id=el.getAttribute('data-id'), l=null, idx=-1;
+  o.loansOut.forEach(function(x,i){ if(x.id===id){ l=x; idx=i; } });
+  if(!l) return toast('대여 기록을 찾을 수 없습니다','bad');
+  var f=v19Friend(l.fid), d=v19FriendDef(f.id);
+  if(S.day<num(l.due,0)) return toast('아직 상환 기한이 아닙니다','info');
+  var p=clamp(0.45+num(f.trust)/200,0.3,0.9);
+  if(chance(p)){
+    var back=Math.round(num(l.remain,l.amt)*1.03);
+    S.cash+=back;
+    o.loansOut.splice(idx,1);
+    f.trust=clamp(num(f.trust)+2,0,100);
+    news(d.name+'에게서 '+short(l.amt)+'원 회수 성공 (+'+short(back-l.amt)+' 이자)','good');
+    save(true); render();
+    v19ResSheet('💰 상환 받았습니다', '“미안… 늦어서. 이자까지 붙여서 갚을게.”',
+      [['회수금','+'+short(back)+'원','pos'],['신뢰도',Math.round(f.trust),'pos']],'good');
+  } else {
+    l.miss=num(l.miss,0)+1;
+    f.trust=clamp(num(f.trust)-8,0,100);
+    if(l.miss>=3){ o.loansOut.splice(idx,1); news(d.name+'에게 '+short(l.amt)+'원을 끝내 돌려받지 못했습니다','bad'); }
+    else { l.due=S.day+10; news(d.name+'이(가) “조금만 더 기다려 줘”라고 합니다 — 신뢰 -8','bad'); }
+    save(true); render();
+    v19ResSheet('😞 상환 실패', '“미안해… 이번 달엔 정말 어려워. 조금만 더 시간을 줘.”',
+      [['미회수',short(l.amt)+'원','neg'],['신뢰도',Math.round(f.trust)+' / 100','neg']],'bad');
+  }
+};
+ACT.v19FriendGift=function(el){
+  var f=v19Friend(el.getAttribute('data-id')), d=v19FriendDef(f.id);
+  if(S.day-num(f.lastGiftDay,-99)<20) return toast('경조사는 20일마다 챙길 수 있습니다 ('+(20-(S.day-num(f.lastGiftDay,-99)))+'일 후)','info');
+  if(num(S.cash)<300000) return toast('경조사비 30만 원 부족','bad');
+  S.cash-=300000;
+  f.lastGiftDay=S.day; f.trust=clamp(num(f.trust)+6,0,100);
+  addNetwork(1); addRep(1);
+  news(d.name+' 경조사 챙김 — 30만 · 신뢰 +6 · 인맥 +1 · 인지도 +1','good');
+  save(true); render();
+  v19ResSheet('🎊 '+esc(d.name)+' 경조사 챙기기', '“와, 이런 것까지 챙겨 주다니… 진짜 고맙다. 다음에 꼭 갚을게.”',
+    [['경조사비','-30만 원','neg'],['신뢰도','+6 → '+Math.round(f.trust),'pos'],['인맥','+1','pos'],['인지도','+1','pos']],'good');
+};
+ACT.v19FriendAsk=function(el){
+  var f=v19Friend(el.getAttribute('data-id')), d=v19FriendDef(f.id);
+  if(S.day-num(f.lastFavorDay,-99)<20) return toast('부탁은 20일마다 할 수 있습니다 ('+(20-(S.day-num(f.lastFavorDay,-99)))+'일 후)','info');
+  if(!useLifeAP(1)) return;
+  f.lastFavorDay=S.day;
+  if(num(f.trust)<45){
+    f.trust=clamp(num(f.trust)-1,0,100);
+    news(d.name+'에게 부탁했지만 “미안, 지금은 어려워”라고 거절당했습니다','warn');
+    save(true); render();
+    v19ResSheet('🙏 부탁 — 거절', '“미안… 지금은 내 사정도 빠듯해서 도와주기 어려워.”', [['신뢰도',Math.round(f.trust)+' / 100','neg'],['필요 신뢰도','45 이상','']],'warn');
+    return;
+  }
+  f.trust=clamp(num(f.trust)+3,0,100);
+  var quote='', rows=[['여가 AP','-1','']];
+  if(f.id==='minsu'){
+    S.health.mental=clamp(num(S.health.mental)+10,0,100); addNetwork(2);
+    quote='“고민 있으면 언제든 말해. 내가 술 한잔 사줄게.”';
+    rows.push(['내 멘탈','+10','pos']); rows.push(['인맥','+2','pos']);
+  } else if(f.id==='junho'){
+    var n=v19ApplyRevBuff(0.03,20); addNetwork(2);
+    quote='“거래처에 내가 말해 둘게. 이번 달은 매출이 좀 오를 거야.”';
+    rows.push(['사업 매출','+'+(n?Math.round(3)+'% · 20일':'인맥')+''+(n?' ('+n+'곳)':''),'pos']); rows.push(['인맥','+2','pos']);
+  } else if(f.id==='seojin'){
+    S.spec.perf=clamp(num(S.spec.perf)+3,0,100); addNetwork(2);
+    quote='“내가 아는 정보 하나 줄게. 잘만 쓰면 성과가 오를 거야.”';
+    rows.push(['스펙 성과','+3','pos']); rows.push(['인맥','+2','pos']);
+  } else {
+    addNetwork(3); addRep(1);
+    quote='“부동산·건설 쪽 인맥은 내가 연결해 줄게. 좋은 자리 나오면 제일 먼저 알려줄게.”';
+    rows.push(['인맥','+3','pos']); rows.push(['인지도','+1','pos']);
+  }
+  rows.push(['신뢰도','+3 → '+Math.round(f.trust),'pos']);
+  news(d.name+'에게 부탁 성공 — '+(f.id==='minsu'?'멘탈 +10 · 인맥 +2':f.id==='junho'?'사업 매출 +3% (20일) · 인맥 +2':f.id==='seojin'?'스펙 성과 +3 · 인맥 +2':'인맥 +3 · 인지도 +1'),'good');
+  save(true); render();
+  v19ResSheet('🙏 '+esc(d.name)+'에게 부탁', quote, rows, 'good');
+};
+function v19FriendsMonthly(){
+  var o=v19s();
+  o.friends.forEach(function(f){
+    var gap=S.day-num(f.lastMeet, S.day);
+    if(gap>30){
+      var d=gap>60?3:1.5;
+      f.trust=clamp(num(f.trust)-d,0,100);
+      if(!f.sulky){ f.sulky=true; news('😢 '+v19FriendDef(f.id).name+' — 요즘 연락이 뜸해 서운해합니다','warn'); }
+    } else if(f.sulky) f.sulky=false;
+  });
+  for(var i=o.loansOut.length-1;i>=0;i--){
+    var l=o.loansOut[i];
+    if(S.day<num(l.due,0)) continue;
+    var f=v19Friend(l.fid);
+    var p=clamp(0.55+num(f.trust)/200+num(S.credit,600)/3000,0.35,0.95);
+    if(chance(p)){
+      var back=Math.round(num(l.remain,l.amt)*1.03);
+      S.cash+=back;
+      f.trust=clamp(num(f.trust)+4,0,100);
+      o.loansOut.splice(i,1);
+      news('💰 '+v19FriendDef(l.fid).name+'이(가) 빌린 돈 '+short(l.amt)+'원을 갚았습니다 (+'+short(back-l.amt)+' 이자)','good');
+    } else {
+      l.miss=num(l.miss,0)+1;
+      f.trust=clamp(num(f.trust)-8,0,100);
+      if(l.miss>=2){
+        o.loansOut.splice(i,1);
+        f.trust=clamp(num(f.trust)-15,0,100);
+        news('💸 '+v19FriendDef(l.fid).name+'이(가) 빌린 '+short(l.amt)+'원을 끝내 갚지 않았습니다 — 신뢰 추락','bad');
+      } else {
+        l.due=S.day+20;
+        news('⏰ '+v19FriendDef(l.fid).name+'이(가) 약속한 상환일을 넘겼습니다 — 한 번 더 기다려 봅니다','warn');
+      }
+    }
+  }
+}
+
+/* =========================================================================
+   🏰 재벌 클럽 액션
+   ========================================================================= */
+function v19AucNextDay(){ return num(v19s().auc.day,-15)+V19_AUC_PERIOD; }
+function v19AucEnsure(){
+  var o=v19s(), a=o.auc;
+  if(S.day<v19AucNextDay()) return false;
+  if(num(a.day,-15)===S.day) return false;
+  var pool=V19_ART.slice(), picked=[];
+  while(pool.length&&picked.length<4){
+    var idx=Math.floor(Math.random()*pool.length), d=pool.splice(idx,1)[0];
+    var base=Math.round(num(d.base)*rnd(0.9,1.15)/1000000)*1000000;
+    picked.push({gid:d.id, base:base, rival:Math.round(base*rnd(1.0,1.38)/1000000)*1000000, done:false, win:false});
+  }
+  a.items=picked; a.day=S.day; a.tries=V19_AUC_TRIES; a.log=[];
+  a.log.unshift(dateFull(S.day)+' 경매 개최 — '+picked.length+'점 출품');
+  return true;
+}
+function v19AucActive(){
+  var a=v19s().auc;
+  if(!a.items||!a.items.length) return false;
+  if(num(a.day,-99)>S.day) return false;
+  if(S.day-num(a.day,0)>5) return false;
+  return num(a.tries)>0;
+}
+ACT.v19CollBuy=function(el){
+  var d=v19CollDef(el.getAttribute('data-id')); if(!d) return;
+  var o=v19s();
+  if(o.coll.some(function(x){ return x.kind==='coll'&&x.id===d.id; })) return toast('이미 보유한 컬렉션입니다','info');
+  if(num(S.cash)<num(d.price)) return toast('현금 부족 — '+short(d.price)+'원 필요','bad');
+  S.cash-=num(d.price);
+  o.coll.push({uid:uid('v19'), id:d.id, kind:'coll', name:d.name, icon:d.icon, pay:num(d.price), val:num(d.price), day:S.day, fake:false});
+  addRep(Math.min(6,Math.round(num(d.buff.rep)/2)));
+  addNetwork(Math.min(4,Math.round(num(d.buff.net)/2)));
+  o.log.unshift({day:S.day, txt:d.icon+' '+d.name+' 구매 — '+short(d.price), tone:'good'});
+  news(d.icon+' '+d.name+' 구매 — '+short(d.price)+'원 · 월 유지 '+short(d.upkeep)+' · 인지도 +'+d.buff.rep+' · 매력 +'+d.buff.charm,'good');
+  v19CheckTitles(); save(true); render();
+  toast(d.name+' 구매 완료! 컬렉션에 추가됐습니다','good');
+};
+ACT.v19CollSell=function(el){
+  var uidv=el.getAttribute('data-uid'), o=v19s(), x=null, idx=-1;
+  o.coll.forEach(function(c,i){ if(c.uid===uidv){ x=c; idx=i; } });
+  if(!x) return toast('보유 자산을 찾을 수 없습니다','bad');
+  var sale=Math.round(num(x.val)*0.97), pl=sale-num(x.pay);
+  S.cash+=sale;
+  o.coll.splice(idx,1);
+  o.log.unshift({day:S.day, txt:'↩️ '+x.name+' 되팔기 — '+short(sale)+' ('+(pl>=0?'+':'')+short(pl)+')', tone:pl>=0?'good':'warn'});
+  news(x.name+' 되팔기 — 수수료 3% 차감 실수령 '+short(sale)+'원 ('+(pl>=0?'이익 +':'손실 -')+short(Math.abs(pl))+'원)','good');
+  save(true); render();
+  v19ResSheet('💰 되팔기 완료', x.name+'을(를) 새 주인에게 넘겼습니다.',
+    [['매입가',short(x.pay)+'원'],['현재 시세',short(x.val)+'원'],['거래 수수료 (3%)','-'+short(Math.round(x.val*0.03))+'원','neg'],['실수령',short(sale)+'원','pos'],['손익',signedWon(pl),pl>=0?'pos':'neg']],pl>=0?'good':'warn');
+};
+ACT.v19AucSheet=function(el){
+  var idx=Number(el.getAttribute('data-i')), a=v19s().auc, it=(a.items||[])[idx];
+  if(!it||it.done) return toast('이미 종료된 물건입니다','info');
+  var d=v19ArtDef(it.gid); if(!d) return;
+  var h='<h3>🔨 입찰 — '+d.icon+' '+esc(d.name)+'</h3><p class="lead">기준가 '+wonShort(it.base)+' · 남은 입찰 '+num(a.tries)+'회 · 위작 위험 '+Math.round(d.forge*100)+'%</p>';
+  V19_AUC_BIDS.forEach(function(m){
+    var bid=Math.round(it.base*m/1000000)*1000000;
+    h+='<button class="issue-opt" data-act="v19AucBid" data-i="'+idx+'" data-m="'+m+'"><span class="oi">'+(m===1?'💰':m<1.2?'💵':'💎')+'</span><div><div class="ol">'+wonShort(bid)+'</div><div class="on2">기준가 ×'+m.toFixed(2)+' · 낙찰 시 즉시 진품 감정</div></div></button>';
+  });
+  h+='<div class="mini" style="margin-top:6px">내 입찰가가 경쟁 낙찰가 이상이면 낙찰. 현금이 부족하면 입찰할 수 없습니다.</div>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+};
+ACT.v19AucBid=function(el){
+  var idx=Number(el.getAttribute('data-i')), m=Number(el.getAttribute('data-m'));
+  var o=v19s(), a=o.auc;
+  if(!v19AucActive()) return toast('진행 중인 경매가 없습니다','bad');
+  var it=(a.items||[])[idx]; if(!it) return toast('물건을 찾을 수 없습니다','bad');
+  if(it.done) return toast('이미 종료된 물건입니다','info');
+  if(num(a.tries)<=0) return toast('입찰 기회를 모두 사용했습니다','bad');
+  var bid=Math.round(num(it.base)*m/1000000)*1000000;
+  if(num(S.cash)<bid) return toast('현금 부족 — '+short(bid)+'원 필요','bad');
+  var d=v19ArtDef(it.gid); if(!d) return;
+  a.tries=num(a.tries)-1;
+  if(bid>=num(it.rival)){
+    S.cash-=bid; it.done=true; it.win=true;
+    var fake=chance(num(d.forge,0.1));
+    var val=fake?Math.max(1,Math.round(bid*0.06)):Math.round(bid*rnd(0.96,1.18));
+    o.coll.push({uid:uid('v19'), id:d.id, kind:'art', name:d.name, icon:d.icon, pay:bid, val:val, day:S.day, fake:fake});
+    a.log.unshift('낙찰 — '+d.name+' '+short(bid)+'원 ('+(fake?'위작 판정':'진품')+')');
+    o.log.unshift({day:S.day, txt:'🔨 낙찰 — '+d.name+' '+short(bid)+' ('+(fake?'위작':'진품')+')', tone:fake?'bad':'good'});
+    if(fake){
+      addRep(-2);
+      news('🔨 낙찰 후 진품 감정 — '+d.name+'은(는) 위작으로 판명! '+short(bid)+'원이 날아갔습니다','bad');
+    } else {
+      addRep(Math.min(8,Math.round(num(d.buff.rep)/2)));
+      news('🔨 낙찰! '+d.name+' '+short(bid)+'원 — 진품 감정 통과. 소장품에 추가','good');
+    }
+    v19CheckTitles(); save(true); render();
+    var h='<h3>'+(fake?'⚠️ 위작 판정':'🎉 진품 감정 통과')+' — '+d.icon+' '+esc(d.name)+'</h3>';
+    h+=row('낙찰가',wonShort(bid),'neg');
+    h+=row('감정 결과',fake?'위작 (가치 거의 없음)':'진품',fake?'neg':'pos');
+    h+=row('현재 가치',wonShort(val),fake?'neg':'pos');
+    if(fake) h+='<div class="note bad" style="margin-top:8px"><span class="ic">⚠️</span><div>경매장은 “감정은 참고용”이라며 책임을 지지 않습니다. 위작은 되팔아도 값을 거의 받지 못합니다.</div></div>';
+    else h+='<div class="note good" style="margin-top:8px"><span class="ic">🖼️</span><div>진품이 확인됐습니다. 시세가 오르면 되팔아 차익을 남길 수 있어요.</div></div>';
+    h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+    openSheet(h);
+    return;
+  }
+  it.done=true; it.win=false;
+  a.log.unshift('패찰 — '+d.name+' (경쟁 낙찰가 '+short(it.rival)+')');
+  news('🔨 패찰 — '+d.name+' 경쟁 낙찰가 '+short(it.rival)+'원','warn');
+  save(true); render();
+  openSheet('<h3>패찰 — '+d.icon+' '+esc(d.name)+'</h3><p class="lead">다른 컬렉터가 더 높은 가격을 불렀습니다.</p>'+row('내 입찰가',wonShort(bid))+row('경쟁 낙찰가',wonShort(it.rival),'neg')+'<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>');
+};
+ACT.v19ArtSell=function(el){
+  var uidv=el.getAttribute('data-uid'), o=v19s(), x=null, idx=-1;
+  o.coll.forEach(function(c,i){ if(c.uid===uidv){ x=c; idx=i; } });
+  if(!x) return toast('소장품을 찾을 수 없습니다','bad');
+  var sale=Math.round(num(x.val)*0.95), pl=sale-num(x.pay);
+  S.cash+=sale;
+  o.coll.splice(idx,1);
+  o.log.unshift({day:S.day, txt:'↩️ '+x.name+' 경매 위탁 판매 — '+short(sale)+' ('+(pl>=0?'+':'')+short(pl)+')', tone:pl>=0?'good':'warn'});
+  news(x.name+' 되팔기 — 경매 수수료 5% 차감 실수령 '+short(sale)+'원 ('+(pl>=0?'차익 +':'손실 -')+short(Math.abs(pl))+'원)','good');
+  save(true); render();
+  v19ResSheet('🖼️ 소장품 되팔기', '경매 위탁으로 '+x.name+'이(가) 새 컬렉터에게 팔렸습니다.',
+    [['낙찰가',short(x.pay)+'원'],['현재 가치',short(x.val)+'원'],['위탁 수수료 (5%)','-'+short(Math.round(x.val*0.05))+'원','neg'],['실수령',short(sale)+'원','pos'],['손익',signedWon(pl),pl>=0?'pos':'neg']],pl>=0?'good':'warn');
+};
+ACT.v19CharityFound=function(el){
+  var lv=Number(el.getAttribute('data-lv')), o=v19s();
+  var nx=v19CharityDef(lv);
+  if(!nx) return;
+  if(lv!==o.charity.level+1) return toast('이전 단계 재단을 먼저 설립해야 합니다','bad');
+  if(num(S.cash)<num(nx.setup)) return toast('설립 자금 '+short(nx.setup)+'원 부족','bad');
+  S.cash-=num(nx.setup);
+  o.charity.level=lv; o.charity.day=S.day;
+  addRep(num(nx.rep)); addNetwork(num(nx.net));
+  o.charity.pol=num(o.charity.pol)+num(nx.pol);
+  if(S.pol&&S.pol.office) S.pol.approval=clamp(num(S.pol.approval,50)+lv*3,0,100);
+  o.charity.log.unshift(dateFull(S.day)+' '+nx.icon+' '+nx.name+' 설립 — '+short(nx.setup));
+  o.log.unshift({day:S.day, txt:'🏛️ '+nx.name+' 설립', tone:'good'});
+  news('🏛️ '+nx.icon+' '+nx.name+' 설립 — '+short(nx.setup)+'원 · 세액공제 '+Math.round(nx.tax*100)+'% · 인지도 +'+nx.rep+' · 인맥 +'+nx.net,'good');
+  v19CheckTitles(); save(true); render();
+  v19ResSheet(nx.icon+' '+esc(nx.name)+' 설립', '“이번에는 정말 큰일을 해 주셨습니다!” 지역 사회의 박수가 쏟아집니다.',
+    [['설립 출연금','-'+short(nx.setup)+'원','neg'],['세액공제','+'+Math.round(nx.tax*100)+'%','pos'],['인지도','+'+nx.rep,'pos'],['인맥','+'+nx.net,'pos'],['정치·여론','+'+nx.pol,'pos'],['월 운영비',short(nx.monthly)+'원','']],'good');
+};
+ACT.v19Donate=function(el){
+  var amt=Math.floor(num(el.getAttribute('data-amt'))), o=v19s();
+  var dn=null;
+  V19_DONATIONS.forEach(function(d){ if(d.amt===amt) dn=d; });
+  if(!dn){ dn={amt:amt, name:short(amt)+' 기부', rep:Math.max(1,Math.round(amt/500000000)), net:Math.max(1,Math.round(amt/2500000000)), pol:Math.max(1,Math.round(amt/1000000000))}; }
+  if(num(S.cash)<amt) return toast('기부금 '+short(amt)+'원 부족','bad');
+  S.cash-=amt;
+  o.charity.donated=num(o.charity.donated)+amt;
+  addRep(num(dn.rep)); addNetwork(num(dn.net));
+  o.charity.pol=num(o.charity.pol)+num(dn.pol);
+  if(S.pol&&S.pol.office) S.pol.approval=clamp(num(S.pol.approval,50)+num(dn.pol),0,100);
+  o.charity.log.unshift(dateFull(S.day)+' ❤️ '+dn.name+' — '+short(amt));
+  o.log.unshift({day:S.day, txt:'❤️ '+dn.name+' '+short(amt), tone:'good'});
+  news('❤️ '+dn.name+' — '+short(amt)+'원 기부 · 인지도 +'+dn.rep+' · 인맥 +'+dn.net+' · 정치 +'+dn.pol,'good');
+  v19CheckTitles(); save(true); render();
+  toast(dn.name+' 완료 — 인지도 +'+dn.rep+' · 인맥 +'+dn.net,'good');
+};
+
+/* =========================================================================
+   UI — 연인·자녀·친구·재벌클럽
+   ========================================================================= */
+function v19LoveCard(){
+  var p=v19Partner(); if(!p) return '';
+  var o=v19s(), mar=v19PartnerMarried(), pers=v16PersOf(p), pr=persDef(pers);
+  var ai=v19AnnivInfo(p);
+  var h='';
+  h+='<div class="mini" style="margin-bottom:6px">'+esc(p.name)+' 님 · '+pr.icon+' '+esc(pr.name)+' · 호감도 <b>'+Math.round(num(p.love,60))+'</b>/100 · '+(ai.today?'🎉 오늘 기념일!':'다음 기념일까지 <b>'+ai.nextIn+'일</b>')+'</div>';
+  var cf=o.love.conflict;
+  if(cf&&cf.pid===(p.name||'')){
+    var cd=v19ConflictDef(cf.kind);
+    h+='<div class="note warn"><span class="ic">💢</span><div><b>'+cd.icon+' 갈등 — '+esc(cd.name)+'</b><br>'+esc(cd.body)+'</div></div>';
+    h+='<div class="btn-row" style="margin:6px 0 8px">'+
+       '<button class="btn sm pri" data-act="v19Resolve" data-c="apology">🙇 사과하기 (1 AP)</button>'+
+       '<button class="btn sm" data-act="v19Resolve" data-c="gift">🎁 선물로 달래기 (500만)</button>'+
+       '<button class="btn sm" data-act="v19Resolve" data-c="trip">✈️ 여행 가기 (300만)</button>'+
+       '<button class="btn sm" data-act="v19Resolve" data-c="talk">💬 대화로 풀기 (1 AP)</button></div>';
+  } else {
+    h+='<div class="note good" style="margin:4px 0 8px"><span class="ic">💕</span><div>요즘 사이 좋아요. 데이트·선물·대화로 호감을 더 올려 보세요.</div></div>';
+  }
+  /* 데이트 코스 */
+  h+='<details class="acc"><summary><span class="acc-t">💕 데이트 코스 선택</span><span class="sub">'+pr.icon+' '+esc(pr.short)+' 성향 반영</span></summary><div class="acc-b">';
+  V19_DATE_COURSES.forEach(function(c){
+    var fit=c.fit[pers]||1;
+    var tg=fit>=1.5?{t:'취향 저격 ×'+fit,cls:'em'}:fit>=0.9?{t:'무난 ×'+fit,cls:'gold'}:{t:'가벼움 ×'+fit,cls:'red'};
+    h+='<div class="item"><div class="body"><div class="t">'+c.icon+' '+esc(c.name)+' <span class="tag '+tg.cls+'">'+tg.t+'</span></div>'+
+      '<div class="d">'+short(c.cost)+'원 · 호감 +'+Math.round(c.love*fit)+' · 멘탈 +'+c.happy+' · '+esc(c.note)+'</div></div>'+
+      '<div class="r"><button class="btn xs pri" data-act="v19Date" data-id="'+c.id+'">가기</button></div></div>';
+  });
+  h+='<div class="mini" style="margin-top:4px">소박한 맛집부터 해외 럭셔리 여행(여가 2 AP)까지 — 성향에 맞을수록 호감이 크게 오릅니다.</div></div></details>';
+  /* 선물 */
+  h+='<details class="acc"><summary><span class="acc-t">🎁 깜짝 선물·기념일 챙기기</span><span class="sub">'+(ai.today?'🎉 오늘 기념일! ×1.5':'다음 기념일 '+ai.nextIn+'일 후')+'</span></summary><div class="acc-b">';
+  V19_GIFTS.forEach(function(g){
+    var fit=g.fit[pers]||1;
+    var tg=fit>=1.5?{t:'취향 저격',cls:'em'}:fit>=0.9?{t:'무난',cls:'gold'}:{t:'취향 아님',cls:'red'};
+    h+='<div class="item"><div class="body"><div class="t">'+g.icon+' '+esc(g.name)+' <span class="tag '+tg.cls+'">'+tg.t+'</span></div>'+
+      '<div class="d">'+short(g.price)+'원 · 호감 +'+Math.round(g.love*fit)+' · '+esc(pr.short)+' 성향'+(num(g.rep)>0?' · 인지도 +'+g.rep:'')+'</div></div>'+
+      '<div class="r"><button class="btn xs pri" data-act="v19Gift" data-id="'+g.id+'">선물</button></div></div>';
+  });
+  h+='<div class="mini" style="margin-top:4px">기념일(100일 주기)에 선물하면 호감이 1.5배!</div></div></details>';
+  /* 대화·조언 */
+  h+='<details class="acc"><summary><span class="acc-t">☕ 깊은 대화·사업 조언</span><span class="sub">멘탈 회복 · 사업 버프</span></summary><div class="acc-b">';
+  h+='<div class="item"><div class="body"><div class="t">☕ 깊은 대화·고민 나누기</div><div class="d">여가 1 AP · 하루 1회 · 호감 +5~7 · 멘탈 +10 · 피로 -4</div></div>'+
+     '<div class="r"><button class="btn xs pri" data-act="v19DeepTalk">대화</button></div></div>';
+  h+='<div class="item"><div class="body"><div class="t">💼 사업 조언 듣기</div><div class="d">여가 1 AP · 15일 1회 · 내 사업체 매출 +(4~7)% (20일)'+(pers==='career'?' · 커리어형 보너스':'')+'</div></div>'+
+     '<div class="r"><button class="btn xs" data-act="v19BizAdvice">조언</button></div></div>';
+  h+='</div></details>';
+  return card('💕 '+esc(p.name)+'와의 상호작용',(mar?'배우자':'연인')+' · '+pr.icon+' '+esc(pr.short),h,'💕');
+}
+function v19KidsCard(){
+  var kids=(S.family.kids||[]);
+  if(!kids.length) return '';
+  var o=v19s();
+  var h='';
+  if(o.kidEvent){
+    var ek=kids[o.kidEvent.ki], ev=v19KidEventDef(o.kidEvent.eid);
+    if(ek&&ev){
+      h+='<div class="note warn"><span class="ic">📣</span><div><b>'+esc(ek.name||'자녀')+' — '+ev.title+'</b><br>'+esc(ev.body)+'</div></div>';
+      h+='<button class="btn gold full" data-act="v19KidEventSheet" style="margin:6px 0 8px">📣 이벤트 선택하기</button>';
+    }
+  }
+  kids.forEach(function(k,i){
+    v19EnsureKid(k);
+    var tr=v19KidTrack(k.track), oc=v19KidOutcome(k), away=k.custody==='spouse';
+    var sumTxt='만 '+kidAgeDisp(k)+'세 · '+tr.icon+' '+tr.name+(k.track==='ivy'&&num(k.abroad,0)>0?' · '+V19_IVY_STAGES[clamp(Math.round(k.abroad),0,3)]:'');
+    h+='<details class="acc"'+(i===0?' open':'')+'><summary><span class="acc-t">'+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||('자녀 '+(i+1)))+'</span><span class="sub">'+sumTxt+'</span></summary><div class="acc-b">';
+    if(away){
+      h+='<div class="mini">양육권이 배우자에게 있어 함께 살지 않습니다. 양육비가 매달 나갑니다.</div>';
+    } else {
+      h+='<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px">';
+      V19_KID_STATS.forEach(function(st){
+        h+='<div class="stat"><div class="k">'+st.icon+' '+st.name+'</div><div class="v">'+Math.round(num(k.stats[st.id]))+'</div></div>';
+      });
+      h+='</div>';
+      h+='<div class="mini" style="margin-bottom:4px">🎓 교육 코스 <b>1탭 변경·등록</b> · 월 추가비용 '+short(v19KidExtraCost(k))+'원'+(k.track==='ivy'?' · '+V19_IVY_STAGES[clamp(Math.round(k.abroad),0,3)]:'')+'</div>';
+      h+='<div class="btn-row" style="margin-bottom:6px">';
+      V19_KID_TRACKS.forEach(function(t){
+        var on=k.track===t.id;
+        h+='<button class="btn xs '+(on?'pri':'')+'" data-act="v19KidTrack" data-i="'+i+'" data-id="'+t.id+'">'+t.icon+' '+esc(t.name)+'</button>';
+      });
+      h+='</div>';
+      h+='<div class="mini" style="margin-bottom:8px">'+tr.icon+' '+esc(tr.name)+' — '+esc(tr.desc)+'<br><b>'+esc(tr.perk)+'</b></div>';
+      h+='<div class="mini" style="margin-bottom:3px">🎓 승계 예상 결과'+(oc.active?'':' <span class="tag red">교육 미시작</span>')+'</div>';
+      h+=row('예상 학벌',esc(oc.univ));
+      h+=row('어학·경영·인맥','Lv.'+oc.lang+' · 인맥 +'+oc.network+' · 경영 '+oc.biz);
+      h+=row('특수 칭호',oc.title?esc(oc.title):'없음');
+      h+=row('초기 스펙','인지도 +'+oc.rep+' · 창업자금 '+short(oc.startCash)+(oc.bizPct>0?' · 사업 +'+Math.round(oc.bizPct*100)+'%':''));
+      h+='<div class="inv-h">👶 자녀와 상호작용 <span>여가 AP</span></div>';
+      h+='<div class="btn-row" style="margin-bottom:6px">'+
+         '<button class="btn sm pri" data-act="v19KidPlay" data-i="'+i+'">🎠 같이 놀아 주기</button>'+
+         '<button class="btn sm" data-act="v19KidStudy" data-i="'+i+'">📚 공부·숙제 봐 주기</button>'+
+         '<button class="btn sm" data-act="v19KidCareer" data-i="'+i+'">🧭 진로 상담</button>'+
+         '<button class="btn sm" data-act="v19KidPocket" data-i="'+i+'">💵 용돈 주기</button>'+
+         '<button class="btn sm" data-act="v19KidParentMeet" data-i="'+i+'">🏫 학부모 상담</button>'+
+         '</div>';
+      if(k.events.length){
+        h+='<div class="mini" style="margin-top:6px"><b>진행 기록</b></div>';
+        k.events.slice(0,4).forEach(function(ev){ h+='<div class="mini">· '+esc(ev.txt)+'</div>'; });
+      }
+    }
+    h+='</div></details>';
+  });
+  if(selfKids().length){
+    var cost=v19TripCost();
+    h+='<button class="btn gold full" data-act="v19FamilyTrip" style="margin-top:8px">✈️ 가족 해외여행 ('+short(cost)+' · 여가 2 AP)</button>';
+  }
+  return card('👶 자녀 교육·상호작용','자녀 '+kids.length+'명',h,'🎓');
+}
+function v19FriendCard(){
+  var o=v19s(), f=v19Friend(UI.v19friend); UI.v19friend=f.id;
+  var d=v19FriendDef(f.id);
+  var gap=S.day-num(f.lastMeet,S.day);
+  var h='';
+  h+='<div class="chips" style="margin-bottom:8px">';
+  o.friends.forEach(function(x){
+    var dd=v19FriendDef(x.id);
+    h+='<button class="chip '+(x.id===f.id?'on':'')+'" data-act="v19PickFriend" data-id="'+x.id+'">'+dd.emoji+' '+esc(dd.name)+'</button>';
+  });
+  h+='</div>';
+  h+='<div class="item'+(f.sulky?' on':'')+'"><div class="body"><div class="t">'+d.emoji+' '+esc(d.name)+' <span class="tag '+(f.trust>=60?'em':f.trust>=35?'gold':'red')+'">'+esc(d.role)+' · 신뢰 '+Math.round(f.trust)+'</span>'+(f.sulky?' <span class="tag red">서운함</span>':'')+'</div>'+
+    '<div class="d">'+esc(d.desc)+' · '+(gap===0?'오늘 만남':(gap>=99?'아직 만난 적 없음':gap+'일 전 만남'))+' · 함께한 약속 '+f.meets+'회</div>'+
+    '<div class="prog"><i style="width:'+clamp(f.trust,0,100)+'%"></i></div></div></div>';
+  if(gap>30) h+='<div class="note warn" style="margin:4px 0 8px"><span class="ic">😢</span><div>'+esc(d.name)+' — '+gap+'일째 만나지 못해 서운해합니다. 술자리·골프·여행으로 안부를 전하세요.</div></div>';
+  h+='<details class="acc" open><summary><span class="acc-t">🍻 만나기 · 술자리·골프·여행</span><span class="sub">친밀도·스트레스</span></summary><div class="acc-b">';
+  [['drink','🍻 술자리·저녁 식사','10만 · 여가 1 AP · 신뢰 +5~8 · 멘탈 +8 · 인맥 +1'],
+   ['golf','⛳ 골프·라운딩','150만 · 여가 1 AP · 신뢰 +8~12 · 인맥 +3 · 인지도 +1'],
+   ['trip','✈️ 여행 같이 가기','400만 · 여가 2 AP · 신뢰 +12~16 · 멘탈 +18 · 인맥 +2']].forEach(function(x){
+    h+='<div class="item"><div class="body"><div class="t">'+x[1]+'</div><div class="d">'+x[2]+'</div></div>'+
+      '<div class="r"><button class="btn xs pri" data-act="v19FriendMeet" data-id="'+f.id+'" data-kind="'+x[0]+'">하기</button></div></div>';
+  });
+  h+='</div></details>';
+  h+='<details class="acc"><summary><span class="acc-t">📈 투자·사업 정보 듣기</span><span class="sub">성공·함정 선택</span></summary><div class="acc-b">';
+  h+='<div class="mini" style="margin-bottom:6px">'+esc(d.name)+'에게 귀띔을 들으면 직접 투자할지 결정할 수 있습니다. 정보는 진짜일 수도, 함정일 수도 있어요. (8일 간격)</div>';
+  var tipCd=8-(S.day-num(f.lastTipDay,-99));
+  h+='<button class="btn sm '+(tipCd>0?'':'pri')+' full" data-act="v19FriendTip" data-id="'+f.id+'">'+(tipCd>0?('🕒 정보 듣기 ('+tipCd+'일 후)'):'📈 투자 정보 듣기')+'</button>';
+  h+='<div class="mini" style="margin-top:4px">최근 정보 '+(num(f.lastTipDay,-99)<0?'없음':(S.day-num(f.lastTipDay))+'일 전')+'</div>';
+  h+='</div></details>';
+  h+='<details class="acc"><summary><span class="acc-t">💰 금전 대여·상환·경조사·부탁</span><span class="sub">신뢰·평판</span></summary><div class="acc-b">';
+  h+='<div class="item"><div class="body"><div class="t">💸 돈 빌려주기</div><div class="d">40일 후 3% 이자 상환 약속 · 신뢰 상승 · 미상환 위험</div></div>'+
+     '<div class="r"><button class="btn xs pri" data-act="v19LoanSheet" data-id="'+f.id+'">대여</button></div></div>';
+  var myLoans=o.loansOut.filter(function(l){ return l.fid===f.id; });
+  if(myLoans.length){
+    h+='<div class="mini" style="margin-top:4px"><b>대여 중</b></div>';
+    myLoans.forEach(function(l){
+      var overdue=S.day>=num(l.due,0);
+      h+='<div class="item compact"><div class="body"><div class="t">'+short(l.amt)+'원 · '+(overdue?'<span class="neg">상환 기한 초과</span>':'상환까지 '+Math.max(0,num(l.due)-S.day)+'일')+'</div>'+
+        '<div class="d">'+dateFull(num(l.due))+' 약속 · 미상환 '+(l.miss||0)+'회</div></div>'+
+        '<div class="r">'+(overdue?'<button class="btn xs danger" data-act="v19FriendCollect" data-id="'+l.id+'">상환 압박</button>':'<span class="mini">대기</span>')+'</div></div>';
+    });
+  }
+  var gCd=20-(S.day-num(f.lastGiftDay,-99));
+  h+='<div class="item"><div class="body"><div class="t">🎊 경조사 챙기기</div><div class="d">30만 · 신뢰 +6 · 인맥 +1 · 인지도 +1'+(gCd>0?' · '+gCd+'일 후':'')+'</div></div>'+
+     '<div class="r"><button class="btn xs '+(gCd>0?'':'pri')+'" data-act="v19FriendGift" data-id="'+f.id+'">챙기기</button></div></div>';
+  var aCd=20-(S.day-num(f.lastFavorDay,-99));
+  h+='<div class="item"><div class="body"><div class="t">🙏 부탁·도움 요청</div><div class="d">여가 1 AP · '+esc(d.role)+'의 도움 · 신뢰 45 필요'+(aCd>0?' · '+aCd+'일 후':'')+'</div></div>'+
+     '<div class="r"><button class="btn xs '+(aCd>0?'':'gold')+'" data-act="v19FriendAsk" data-id="'+f.id+'">부탁</button></div></div>';
+  h+='</div></details>';
+  return card('🫂 친구·인맥 상호작용','친구 '+o.friends.length+'명 · 신뢰·투자·대여',h,'🫂');
+}
+function v19LuxCard(){
+  var o=v19s();
+  var h='';
+  var bf=v19CollBuff();
+  h+=row('컬렉션 자산가치',wonShort(v19AssetValue()),'pos');
+  h+=row('월 유지·보관비',wonShort(v19CollUpkeep()+v19ArtUpkeep()),(v19CollUpkeep()+v19ArtUpkeep())>0?'neg':'');
+  h+=row('프레스티지','인지도 +'+Math.round(bf.rep)+' · 인맥 +'+Math.round(bf.net)+' · 매력 +'+Math.round(bf.charm)+' · SNS +'+short(bf.sns)+'/월');
+  h+=row('SNS 팔로워',comma(Math.round(o.sns))+'명');
+  /* 컬렉션 */
+  var owned=o.coll.filter(function(x){ return x.kind==='coll'; });
+  h+='<details class="acc"><summary><span class="acc-t">🏎️ 초호화 컬렉션 · 차고·격납고</span><span class="sub">'+owned.length+' / '+V19_COLL.length+' 보유</span></summary><div class="acc-b">';
+  if(owned.length){
+    h+='<div class="inv-h">내 차고·격납고</div>';
+    owned.forEach(function(x){
+      var d=v19CollDef(x.id); var pl=x.val-x.pay; var pct2=x.pay>0?Math.round(pl/x.pay*100):0;
+      h+='<div class="item"><div class="body"><div class="t">'+x.icon+' '+esc(x.name)+' <span class="tag">'+esc(d?d.catName:'')+'</span></div>'+
+        '<div class="d">매입 '+short(x.pay)+' → 현재 시세 '+short(x.val)+' <b class="'+(pl>=0?'pos':'neg')+'">('+(pl>=0?'+':'')+pct2+'%)</b></div>'+
+        '<div class="d">월 유지 '+short(d?d.upkeep:0)+' · 인지도 +'+(d?d.buff.rep:0)+' · 인맥 +'+(d?d.buff.net:0)+' · 매력 +'+(d?d.buff.charm:0)+'</div></div>'+
+        '<div class="r"><button class="btn xs gold" data-act="v19CollSell" data-uid="'+x.uid+'">되팔기</button></div></div>';
+    });
+  }
+  h+='<div class="inv-h">구매 가능 <span>희소 시세 변동 · 되팔기 가능</span></div>';
+  V19_COLL.forEach(function(d){
+    if(owned.some(function(x){ return x.id===d.id; })) return;
+    h+='<div class="item"><div class="body"><div class="t">'+d.icon+' '+esc(d.name)+' <span class="tag '+(d.rare?'gold':'')+'">'+esc(d.catName)+'</span></div>'+
+      '<div class="d">'+esc(d.desc)+'</div>'+
+      '<div class="d">'+short(d.price)+' · 월 유지 '+short(d.upkeep)+' · 인지도 +'+d.buff.rep+' · 인맥 +'+d.buff.net+' · 매력 +'+d.buff.charm+' · SNS +'+short(d.buff.sns)+' · 변동성 ±'+Math.round(d.vol*100)+'%</div></div>'+
+      '<div class="r"><button class="btn xs '+(num(S.cash)>=d.price?'pri':'')+'" data-act="v19CollBuy" data-id="'+d.id+'">구매</button></div></div>';
+  });
+  h+='<div class="mini" style="margin-top:4px">한정판 하이퍼카·메가요트는 시세 변동이 크지만 희소 프리미엄이 붙습니다. 되팔기 시 3% 거래 수수료.</div>';
+  h+='</div></details>';
+  /* 경매 */
+  v19AucEnsure();
+  var a=o.auc, active=v19AucActive();
+  var artOwned=o.coll.filter(function(x){ return x.kind==='art'; });
+  var nd=Math.max(0,v19AucNextDay()-S.day);
+  h+='<details class="acc"><summary><span class="acc-t">🔨 경매 · 명품·미술품</span><span class="sub">'+(active?('진행 중 · 입찰 '+num(a.tries)+'회'):('다음 경매 '+(nd||'오늘')+'일 후'))+'</span></summary><div class="acc-b">';
+  h+='<div class="mini" style="margin-bottom:6px">15일마다 열리는 경매. 낙찰 후 <b>진품 감정</b>에서 위작이 나올 수 있고, 진품은 시세차익·되팔기가 가능합니다.</div>';
+  if(active){
+    (a.items||[]).forEach(function(it,idx){
+      var d=v19ArtDef(it.gid); if(!d) return;
+      h+='<div class="item"><div class="body"><div class="t">'+d.icon+' '+esc(d.name)+' <span class="tag '+(it.win?'em':it.done?'red':'gold')+'">'+(it.win?'낙찰':it.done?'패찰':'입찰 가능')+'</span></div>'+
+        '<div class="d">'+esc(d.cat)+' · 기준가 '+short(it.base)+' · 위작 위험 '+Math.round(d.forge*100)+'% · 인지도 +'+d.buff.rep+' · 매력 +'+d.buff.charm+'</div></div>'+
+        '<div class="r">'+(it.done?'<span class="mini">종료</span>':'<button class="btn xs pri" data-act="v19AucSheet" data-i="'+idx+'">입찰</button>')+'</div></div>';
+    });
+  } else {
+    h+='<div class="note"><span class="ic">🔨</span><div>다음 경매까지 '+nd+'일. 그동안 시세를 지켜보세요.</div></div>';
+  }
+  if(artOwned.length){
+    h+='<div class="inv-h">소장품 <span>진품 감정 완료</span></div>';
+    artOwned.forEach(function(x){
+      var d=v19ArtDef(x.id); var pl=x.val-x.pay; var pct2=x.pay>0?Math.round(pl/x.pay*100):0;
+      h+='<div class="item"><div class="body"><div class="t">'+x.icon+' '+esc(x.name)+' <span class="tag '+(x.fake?'red':'em')+'">'+(x.fake?'위작':'진품')+'</span></div>'+
+        '<div class="d">낙찰가 '+short(x.pay)+' → 현재 가치 '+short(x.val)+' <b class="'+(pl>=0?'pos':'neg')+'">('+(pl>=0?'+':'')+pct2+'%)</b>'+
+        (x.fake?' · 위작은 가치가 거의 없습니다':' · 인지도 +'+(d?d.buff.rep:0)+' · 매력 +'+(d?d.buff.charm:0))+'</div></div>'+
+        '<div class="r"><button class="btn xs gold" data-act="v19ArtSell" data-uid="'+x.uid+'">되팔기</button></div></div>';
+    });
+  }
+  if((a.log||[]).length){
+    h+='<div class="inv-h">경매 기록</div><div class="payslip">';
+    a.log.slice(0,5).forEach(function(x){ h+='<div class="ps-row"><span>'+esc(x)+'</span></div>'; });
+    h+='</div>';
+  }
+  h+='</div></details>';
+  /* 자선재단 */
+  var ch=o.charity, cur=ch.level>0?v19CharityDef(ch.level):null;
+  h+='<details class="acc"><summary><span class="acc-t">🏛️ 자선재단·장학회</span><span class="sub">'+(cur?cur.icon+' '+esc(cur.name):'미설립')+' · 세액공제 '+Math.round(v19TaxReliefPct()*100)+'%</span></summary><div class="acc-b">';
+  h+=row('누적 기부',wonShort(ch.donated),'pos');
+  h+=row('세금 감면',Math.round(v19TaxReliefPct()*100)+'% (매달 세금·상속세)',v19TaxReliefPct()>0?'pos':'');
+  h+=row('후원 장학생',comma(Math.round(ch.scholarships))+'명');
+  h+=row('정치·여론 기여도',Math.round(ch.pol)+'점');
+  if(cur){
+    h+='<div class="note good" style="margin:6px 0"><span class="ic">'+cur.icon+'</span><div><b>'+esc(cur.name)+' 운영 중</b> — '+esc(cur.desc)+'<br>월 운영비 '+short(cur.monthly)+'</div></div>';
+  }
+  h+='<div class="inv-h">'+(cur?'재단 확장':'재단 설립')+' <span>세액공제 + 여론·정치·인맥</span></div>';
+  var nextLv=(cur?cur.lv:0)+1; var nx=v19CharityDef(nextLv);
+  if(nx){
+    h+='<div class="item"><div class="body"><div class="t">'+nx.icon+' '+esc(nx.name)+' <span class="tag gold">Lv.'+nx.lv+'</span></div>'+
+      '<div class="d">'+esc(nx.desc)+'</div>'+
+      '<div class="d">설립 '+short(nx.setup)+' · 월 운영비 '+short(nx.monthly)+' · 세액공제 '+Math.round(nx.tax*100)+'% · 즉시 인지도 +'+nx.rep+' · 인맥 +'+nx.net+'</div></div>'+
+      '<div class="r"><button class="btn xs '+(num(S.cash)>=nx.setup?'gold':'')+'" data-act="v19CharityFound" data-lv="'+nx.lv+'">설립</button></div></div>';
+  } else {
+    h+='<div class="mini">최상위 재단을 운영 중입니다 — 대한민국을 대표하는 메세나로 자리 잡았습니다.</div>';
+  }
+  h+='<div class="inv-h">즉시 기부 <span>여론·정치·인맥 버프</span></div>';
+  V19_DONATIONS.forEach(function(dn){
+    h+='<div class="item"><div class="body"><div class="t">❤️ '+esc(dn.name)+'</div><div class="d">인지도 +'+dn.rep+' · 인맥 +'+dn.net+' · 정치 +'+dn.pol+' · 누적 기부에 반영</div></div>'+
+      '<div class="r"><button class="btn xs '+(num(S.cash)>=dn.amt?'pri':'')+'" data-act="v19Donate" data-amt="'+dn.amt+'">기부</button></div></div>';
+  });
+  h+='<div class="inv-h">명예 칭호</div>';
+  V19_TITLES.forEach(function(t){
+    var got=!!o.titles[t.id];
+    h+='<div class="item compact"><div class="body"><div class="t">'+t.icon+' '+esc(t.name)+(got?' <span class="tag gold">획득</span>':'')+'</div><div class="d">'+esc(t.desc)+' · 인지도 +'+t.rep+'</div></div></div>';
+  });
+  if((ch.log||[]).length){
+    h+='<div class="inv-h">최근 활동</div><div class="payslip">';
+    ch.log.slice(0,4).forEach(function(x){ h+='<div class="ps-row"><span>'+esc(x)+'</span></div>'; });
+    h+='</div>';
+  }
+  h+='</div></details>';
+  return card('🏰 재벌 클럽','컬렉션 · 경매 · 자선재단',h,'🏆');
+}
+
+/* =========================================================================
+   🏢 기업 관계 검색 · 공작 타임라인 바로가기/보복
+   ========================================================================= */
+function v19CorpIdxInText(txt){
+  txt=String(txt||'');
+  for(var i=0;i<CORPS.length;i++){ var nm=CORPS[i].name; if(nm&&txt.indexOf(nm)>=0) return i; }
+  return -1;
+}
+function v19AttackedCorpIdxs(){
+  var v=(typeof v15s==='function')?v15s():null; if(!v||!v.log) return [];
+  var seen={}, out=[];
+  v.log.forEach(function(x){
+    var txt=String(x.txt||'');
+    if(!(txt.indexOf('날렸')>=0||txt.indexOf('공작')>=0||txt.indexOf('공격')>=0||txt.indexOf('반격')>=0||txt.indexOf('소송')>=0||txt.indexOf('가압류')>=0||txt.indexOf('협박')>=0)) return;
+    var ci=v19CorpIdxInText(txt);
+    if(ci>=0&&!seen[ci]){ seen[ci]=1; out.push(ci); }
+  });
+  return out;
+}
+ACT.v19CorpGo=function(el){
+  var i=Number(el.getAttribute('data-i'));
+  if(!CORPS[i]) return toast('기업을 찾을 수 없습니다','bad');
+  if(typeof openCorpInvestSheet==='function') openCorpInvestSheet(i);
+};
+ACT.v19CorpAttack=function(el){
+  var i=Number(el.getAttribute('data-i'));
+  if(!CORPS[i]) return toast('기업을 찾을 수 없습니다','bad');
+  var fake={getAttribute:function(k){ return k==='data-t'?('ai'+i):null; }};
+  if(typeof ACT.v15AttackSheet==='function') ACT.v15AttackSheet(fake);
+};
+ACT.v19CorpSearch=function(){
+  var inp=$('corpSearchIn');
+  UI.corpQuery=inp?String(inp.value||'').trim():'';
+  UI.corpFilter='all';
+  render();
+};
+ACT.v19CorpFilter=function(el){ UI.corpFilter=el.getAttribute('data-f')||'all'; UI.corpQuery=''; render(); };
+ACT.v19CorpClear=function(){ UI.corpQuery=''; UI.corpFilter='all'; render(); };
+
+/* =========================================================================
+   📌 진행 중 — 학업·결재·승진·교전·지분·사업 확장 한눈에 이어하기
+   ========================================================================= */
+function v19NowCount(){
+  if(!S) return 0;
+  var n=0, o=v19s();
+  if(S.flags&&S.flags.certTrain) n++;
+  if(S.flags&&S.flags.eduCourse) n++;
+  (S.family.kids||[]).forEach(function(k){ if(k.custody!=='spouse'&&num(k.age,0)<24) n++; });
+  if(o.kidEvent) n++;
+  (S.biz||[]).forEach(function(b){ if(!b.sold&&b.issue) n++; });
+  if(S.famBiz&&S.famBiz.issue) n++;
+  if(typeof hrPromoPendingCount==='function'&&hrPromoPendingCount()>0) n++;
+  if(typeof v19AttackedCorpIdxs==='function') n+=v19AttackedCorpIdxs().length;
+  if(typeof corpStakeAmt==='function'){ for(var i=0;i<CORPS.length;i++) if(corpStakeAmt(i)>0) n++; }
+  (S.biz||[]).forEach(function(b){ if(!b.sold) n++; });
+  if(S.famBiz) n++;
+  if(S.v17&&S.v17.os) for(var k in S.v17.os) if(S.v17.os[k]) n++;
+  return n;
+}
+function v19NowStrip(){
+  var n=v19NowCount();
+  return '<button class="btn full" data-act="v19NowSheet" style="justify-content:space-between;gap:8px;height:44px;margin-top:10px;padding:0 14px;background:var(--card);border:1px solid var(--line);font-weight:800">'+
+    '<span>📌 진행 중 <span class="tag gold" style="margin-left:4px">'+n+'</span></span>'+
+    '<span class="mini" style="font-weight:600">학업·결재·교전·지분 이어하기 ›</span></button>';
+}
+ACT.v19KidManage=function(el){
+  var i=Number(el.getAttribute('data-i'));
+  UI.tab='love'; UI.sub.love='family';
+  closeSheet(); render();
+  var ks=S.family.kids||[];
+  if(ks[i]) toast((ks[i].name||'자녀')+' 관리 — 자녀 교육 카드를 펼쳐 보세요','info');
+};
+ACT.v19GoHrPromo=function(){
+  UI.tab='work'; UI.sub.work='hq'; UI.v17hq='hr'; UI.v181hr='promo';
+  closeSheet(); render();
+};
+ACT.v19GoBiz=function(){ UI.tab='work'; UI.sub.work='biz'; closeSheet(); render(); };
+ACT.v19GoLuxOs=function(){ UI.tab='assets'; UI.sub.assets='lux'; UI.v17lux='os'; closeSheet(); render(); };
+ACT.v19NowSheet=function(){
+  if(!S) return;
+  var o=v19s(), kids=(S.family.kids||[]);
+  var h='<h3>📌 진행 중 <span class="tag gold">'+v19NowCount()+'</span></h3>';
+  h+='<p class="lead">지금 이어서 하던 것들을 한 화면에서 바로 엽니다.</p>';
+  var any=false;
+  /* 1) 학업·유학·자녀 교육 */
+  var edu='';
+  if(S.flags&&S.flags.certTrain){
+    var c=certDef(S.flags.certTrain.id);
+    var dleft=Math.max(0,num(S.flags.certTrain.end)-S.day);
+    edu+='<div class="item compact"><div class="body"><div class="t">📘 자격증 공부 — '+esc(c?c.name:'자격증')+'</div><div class="d">수료까지 '+(isFinite(dleft)?dleft+'일':'-')+' · 일·사업 → 구직 탭</div></div><div class="r"><button class="btn xs" data-act="go" data-tab="work" data-sub="find">보기</button></div></div>';
+  }
+  if(S.flags&&S.flags.eduCourse){
+    var eup=eduUpgradeDef(S.flags.eduCourse.id);
+    var eleft=Math.max(0,num(S.flags.eduCourse.end)-S.day);
+    edu+='<div class="item compact"><div class="body"><div class="t">🎓 학벌 과정 — '+esc(eup?eup.name:'학업')+'</div><div class="d">수료까지 '+(isFinite(eleft)?eleft+'일':'-')+' · 일·사업 → 구직 탭</div></div><div class="r"><button class="btn xs" data-act="go" data-tab="work" data-sub="find">보기</button></div></div>';
+  }
+  kids.forEach(function(k,i){
+    if(k.custody==='spouse'||num(k.age,0)>=24) return;
+    v19EnsureKid(k); var tr=v19KidTrack(k.track), oc=v19KidOutcome(k);
+    edu+='<div class="item compact"><div class="body"><div class="t">'+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||'자녀')+' · '+tr.icon+' '+esc(tr.name)+(k.eduStarted?'':' <span class="tag red">교육 미시작</span>')+'</div>'+
+      '<div class="d">만 '+kidAgeDisp(k)+'세 · 학업 '+Math.round(k.stats.study)+' · 예상 학벌 '+esc(oc.univ)+(k.track==='ivy'?' · '+esc(V19_IVY_STAGES[clamp(Math.round(k.abroad),0,3)]):'')+'</div></div>'+
+      '<div class="r"><button class="btn xs pri" data-act="v19KidManage" data-i="'+i+'">관리</button></div></div>';
+  });
+  if(o.kidEvent&&kids[o.kidEvent.ki]){
+    var ev=v19KidEventDef(o.kidEvent.eid);
+    if(ev) edu+='<div class="item compact"><div class="body"><div class="t">📣 '+esc(kids[o.kidEvent.ki].name||'자녀')+' — '+ev.title+'</div><div class="d">선택 대기 — 결과가 자녀 스탯에 반영됩니다</div></div><div class="r"><button class="btn xs gold" data-act="v19KidEventSheet">선택</button></div></div>';
+  }
+  if(edu){ any=true; h+='<div class="inv-h">🎓 학업·유학·자녀 교육</div>'+edu; }
+  /* 2) 현안 결재 */
+  var iss='';
+  (S.biz||[]).forEach(function(b){
+    if(!b.sold&&b.issue){ var d=bizIssueDef(b.issue.id); iss+='<div class="item compact"><div class="body"><div class="t">📋 '+esc(plainName(b))+' · '+esc(d?d.title:'현안')+'</div><div class="d">결재 대기 — 도장을 찍으면 즉시 반영</div></div></div>'; }
+  });
+  if(S.famBiz&&S.famBiz.issue){ var fd=bizIssueDef(S.famBiz.issue.id); iss+='<div class="item compact"><div class="body"><div class="t">📋 '+esc(plainName(S.famBiz))+' · '+esc(fd?fd.title:'현안')+'</div><div class="d">가업 결재 대기</div></div></div>'; }
+  if(iss){ any=true; h+='<div class="inv-h">📋 대기 중인 현안 결재</div>'+iss+'<button class="btn sm gold full" data-act="bizDock" style="margin:4px 0 8px">📋 현안 결재함 열기</button>'; }
+  /* 3) 정기 승진 심사 */
+  var hp=(typeof hrPromoPendingCount==='function')?hrPromoPendingCount():0;
+  if(hp>0){ any=true; h+='<div class="inv-h">📈 정기 승진 심사 대기</div><div class="item compact"><div class="body"><div class="t">승진 심사 대기 '+hp+'명</div><div class="d">본사 전사 인사 → 승진 결재에서 일괄 승인</div></div><div class="r"><button class="btn xs gold" data-act="v19GoHrPromo">결재</button></div></div>'; }
+  /* 4) 최근 교전·공격 대상 */
+  var att=(typeof v19AttackedCorpIdxs==='function')?v19AttackedCorpIdxs():[];
+  if(att.length){
+    any=true; h+='<div class="inv-h">🚨 최근 교전·공격 대상</div>';
+    att.slice(0,8).forEach(function(ci){
+      var c=CORPS[ci]; if(!c) return;
+      h+='<div class="item compact"><div class="body"><div class="t">'+esc(c.name)+' <span class="tag">'+esc(c.sector)+'</span></div><div class="d">최근 공작·공격 기록 · 재계 가치 '+short(v15AiCap(ci))+'</div></div>'+
+        '<div class="r"><div class="btn-row"><button class="btn xs" data-act="v19CorpGo" data-i="'+ci+'">🏢 기업</button><button class="btn xs gold" data-act="v19CorpAttack" data-i="'+ci+'">⚔️ 반격</button></div></div></div>';
+    });
+  }
+  /* 5) 보유 계열사·지분 */
+  var mine=[]; for(var i=0;i<CORPS.length;i++) if(corpStakeAmt(i)>0) mine.push(i);
+  if(mine.length){
+    any=true; h+='<div class="inv-h">👑 보유 계열사·지분 목표</div>';
+    mine.slice(0,10).forEach(function(i){
+      var c=CORPS[i], pct=corpStakePct(i), ti=corpTierIdx(i), nx=corpNextTierInfo(i);
+      var prog=nx&&nx.next?('다음 '+esc(nx.next.name)+'까지 '+short(nx.needAmt)):'최고 등급 달성';
+      h+='<div class="item compact"><div class="body"><div class="t">'+esc(c.name)+' '+(ti>=3?'<span class="tag gold">👑 내 계열사</span>':'<span class="tag">'+pct.toFixed(2)+'% · '+esc(CORP_TIERS[ti].name)+'</span>')+'</div>'+
+        '<div class="d">내 지분 '+short(corpStakeAmt(i))+' · '+prog+'</div></div>'+
+        '<div class="r"><button class="btn xs" data-act="'+(ti>=3?'corpManageSheet':'corpInvestSheet')+'" data-i="'+i+'">'+(ti>=3?'경영':'지분')+'</button></div></div>';
+    });
+  }
+  /* 6) 진행 중인 사업·부업 확장 */
+  var op=0; (S.biz||[]).forEach(function(b){ if(!b.sold) op++; }); if(S.famBiz) op++;
+  var osN=0; if(S.v17&&S.v17.os) for(var kk in S.v17.os) if(S.v17.os[kk]) osN++;
+  var busy=0; if(S.biz){ S.biz.forEach(function(b){ if(!b.sold&&(num(b.boost>0?1:0)>0)) busy++; }); }
+  if(op>0||osN>0){
+    any=true; h+='<div class="inv-h">🏗️ 진행 중인 사업·부업 확장</div>';
+    if(op>0) h+='<div class="item compact"><div class="body"><div class="t">🏪 운영 사업체 '+op+'곳</div><div class="d">지점 확장·직원·상장·매각 관리</div></div><div class="r"><button class="btn xs pri" data-act="v19GoBiz">사업 보기</button></div></div>';
+    if(osN>0) h+='<div class="item compact"><div class="body"><div class="t">🌍 해외 진출 '+osN+'개국</div><div class="d">해외 법인 수익·추가 진출</div></div><div class="r"><button class="btn xs" data-act="v19GoLuxOs">보기</button></div></div>';
+  }
+  if(!any) h+='<div class="empty">지금 진행 중인 항목이 없습니다.<br>사업·자녀 교육·투자 활동을 시작해 보세요.</div>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
+  openSheet(h);
+};
+
+
+/* =========================================================================
+   🏢 재계 순위 전체 보기 — 상위 12 + <details> 13위~전체 기업(공작 가능)
+   ========================================================================= */
+function v19RankListHtml(entries, myIdx){
+  var main=[];
+  entries.slice(0,12).forEach(function(e){ main.push(e); });
+  entries.forEach(function(e,idx){
+    if(main.indexOf(e)>=0) return;
+    if(e.kind==='me'||e.kind==='friend'||Math.abs(idx-myIdx)<=2) main.push(e);
+  });
+  main.sort(function(a,b){ return entries.indexOf(a)-entries.indexOf(b); });
+  var rest=[];
+  entries.forEach(function(e){ if(main.indexOf(e)<0) rest.push(e); });
+  var h='<div class="inv-h">재계 순위 <span>실시간 · '+entries.length+'개 기업</span></div>';
+  main.forEach(function(e,idx){
+    var rank=entries.indexOf(e)+1;
+    if(idx>0){
+      var pr=entries.indexOf(main[idx-1])+1;
+      if(rank>pr+1) h+='<div class="mono-row" style="justify-content:center;color:var(--muted)">⋯</div>';
+    }
+    h+=v15RankRow(e, rank);
+  });
+  if(rest.length){
+    h+='<details class="acc" style="margin-top:6px"><summary><span class="acc-t">🏢 13위 이후 ~ 전체 기업 모두 보기 ('+rest.length+'곳)</span><span class="sub">⚔️ 공작 가능</span></summary><div class="acc-b">';
+    rest.forEach(function(e){ h+=v15RankRow(e, entries.indexOf(e)+1); });
+    h+='</div></details>';
+  }
+  return h;
 }
 
 /* =========================================================================
