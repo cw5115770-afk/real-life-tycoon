@@ -2892,11 +2892,11 @@ function newState(g){
     credit: Math.round(clamp(600+g.wealth.cash/250000, 600, 790)),
     loans:[], cash:g.wealth.cash, tax:{paid:0},
     mp:null, news:[], ledger:[], months:0, corps:{}, chat:{},
-    stat:{income:0, expense:0, earned:0, worked:0, best:0},
+    stat:{income:0, expense:0, earned:0, worked:0, best:0, topOffice:''},
     flags:{}, over:false, overReason:'', offer:null,
     parentWealth:g.wealth.id, military: chance(0.06)?'면제':'미필',
     pol:null, monthKey:0, arrears:0, diff:1,
-    gen:1, dynasty:[], famBiz:null, dayStart:0,
+    gen:1, dynasty:[], famBiz:null, dayStart:0, parentEstate:0, parentEstateInfo:null,
     dg:null, v15:null, v17:null
   };
   if(hm.type==='jeonse'){
@@ -3020,7 +3020,10 @@ function migrate(o){
   s.corps=s.corps||{}; s.chat=s.chat||{};
   if(s.flags&&s.flags.msgDay&&typeof s.flags.msgDay!=='object') s.flags.msgDay={};
   s.news=s.news||[]; s.ledger=s.ledger||[]; s.jobHist=s.jobHist||[]; s.list=s.list||[];
-  s.stat=s.stat||{income:0,expense:0,earned:0,worked:0,best:0};
+  s.stat=s.stat||{income:0,expense:0,earned:0,worked:0,best:0,topOffice:''};
+  if(!s.stat.topOffice) s.stat.topOffice='';
+  s.parentEstate=Math.max(0,num(s.parentEstate,0));
+  if(!s.parentEstateInfo||typeof s.parentEstateInfo!=='object') s.parentEstateInfo=null;
   s.flags=s.flags||{}; s.military=s.military||'미필';
   s.mp=s.mp||mpDefault(); s.monthKey=num(s.monthKey,ymIndex(num(s.day)));
   s.gen=num(s.gen,1); s.dynasty=s.dynasty||[]; s.famBiz=s.famBiz||null; s.dayStart=num(s.dayStart,0);
@@ -4007,6 +4010,9 @@ ACT.runOffice=function(el){
       approval:clamp(45+(num(S.spec.rep)-st.need.rep)*0.4,30,72),
       scandal:0,bills:0,acts:{},agenda:{day:-1,items:[],done:[]},hot:null});
     addRep(8); addNetwork(4);
+    S.stat=S.stat||{income:0,expense:0,earned:0,worked:0,best:0};
+    var curTop=S.stat.topOffice?polStep(S.stat.topOffice):null;
+    if(!curTop||POL_STEPS.indexOf(st)>POL_STEPS.indexOf(curTop)) S.stat.topOffice=st.id;   /* v1.9.3b — 선대 업적 기록용 최고 직책 */
     news(st.name+' 당선! 월 보수 '+short(st.salary)+'원 · 인지도 +8','good');
     save(true); render();
     openSheet('<h3>🎉 '+st.icon+' '+esc(st.name)+' 당선 확정!</h3><p class="lead">축하합니다! 지금부터 <b>현직 집무실</b> 권한을 행사할 수 있습니다.</p>'+
@@ -4021,17 +4027,27 @@ ACT.runOffice=function(el){
       '<button class="btn full" data-act="closeSheet" style="margin-top:10px">확인</button>');
   }
 };
+function ownedBizCount(){
+  var n=0; (S.biz||[]).forEach(function(b){ if(b&&!b.sold) n++; });
+  return n;
+}
 ACT.enlist=function(){
   if(S.military!=='미필') return;
-  if(S.biz.length) return toast('사업 중에는 입대할 수 없습니다','bad');
   if(!useAP(1)) return;
   var months=18, pay=1200000, cost=250000;
+  var bizN=ownedBizCount();
   if(S.job){ S.jobHist.push({name:S.job.name,tier:S.job.tier,net:S.job.net,from:S.job.start,to:S.day}); S.job=null; }
   S.cash+=(pay-cost)*months;
   S.day+=months*20;
   S.military='필'; S.spec.career=clamp(num(S.spec.career)+1,0,20);
   S.health.cond=clamp(S.health.cond+5,0,100); S.health.mental=clamp(S.health.mental+8,0,100);
-  news('병역 이행 완료 (18개월) — 약 '+short((pay-cost)*months)+'원 저축','good');
+  if(bizN>0){
+    /* v1.9.3b — 사업체 보유 중에도 입대 가능: 복무 18개월 동안 전문경영인·임원 위임 경영으로 유지 */
+    var emsg='병역 이행 완료 (18개월) — 보유 사업체 '+bizN+'곳은 전문경영인 위임 경영으로 유지, 약 '+short((pay-cost)*months)+'원 저축';
+    news(emsg,'good'); toast(emsg,'good');
+  } else {
+    news('병역 이행 완료 (18개월) — 약 '+short((pay-cost)*months)+'원 저축','good');
+  }
   save(true); render();
 };
 
@@ -5828,9 +5844,14 @@ function familyPage(){
   }
   h+='<div class="divider"></div>';
   h+=row('병역',S.military==='미필'?'미필':'이행 완료',S.military==='미필'?'neg':'');
-  if(S.military==='미필') h+='<button class="btn full" data-act="enlist" style="margin-top:6px">입대하기 (18개월)</button>';
+  if(S.military==='미필'){
+    var enlistLabel=(typeof ownedBizCount==='function'&&ownedBizCount()>0)?'입대하기 (18개월 · 사업 위임 경영)':'입대하기 (18개월)';
+    h+='<button class="btn full" data-act="enlist" style="margin-top:6px">'+enlistLabel+'</button>';
+  }
   h+='<div class="divider"></div>';
   h+=row('부모 재력',esc((GACHA.wealth.filter(function(w){return w.id===S.parentWealth;})[0]||{name:'-'}).name));
+  if(num(S.parentEstate,0)>0) h+=row('부모님 유산 (상속 대기)',wonShort(S.parentEstate),'pos');
+  h+='<button class="btn full" data-act="sheetParentLegacy" style="margin-top:6px">📜 업적 보기</button>';
   return card('가족·병역','',h,'👨‍👩‍👧')+((typeof v19LoveCard==='function')?v19LoveCard():'')+((typeof v19KidsCard==='function')?v19KidsCard():'')+familyBizCard()+successionCard()+dynastyCard();
 }
 
@@ -6941,6 +6962,7 @@ function famBizProfit(){ return S.famBiz?Math.round(bizProfit(S.famBiz)):0; }
 function famBizGate(){
   if(S.famBiz) return {ok:false, why:'이미 가업을 승계했습니다', done:true};
   if(S.flags&&S.flags.famSold) return {ok:false, why:'가업을 이미 양도했습니다', none:true};
+  if(S.flags&&S.flags.famWithheld) return {ok:false, why:'부모님이 가업을 아직 보유 중입니다 — 노후 유산 상속 시 함께 넘어옵니다', none:true, withheld:true};
   var def=familyBizDef(S.parentWealth);
   if(!def) return {ok:false, why:'물려받을 가업이 없습니다 — 자수성가로 일구세요', none:true};
   var age=ageOf(S.day), sp=specScore(), miss=[];
@@ -7098,7 +7120,8 @@ ACT.sheetNextGen=function(){
   var ks=heirKids();
   if(!ks.length) return toast('자녀가 있어야 세대교체를 할 수 있습니다','bad');
   var e=estateParts();
-  var h='<h3>🧬 2세에게 물려주고 새 시작</h3><p class="lead">세대교체 — 상속세를 정산하고 남은 재산을 자녀에게 넘깁니다.</p>';
+  var livingAdv=Math.round(e.heirNet*0.30), livingLeft=Math.max(0,Math.round(e.heirNet-livingAdv));
+  var h='<h3>🧬 2세에게 물려주고 새 시작</h3><p class="lead">세대교체 — 부모님이 살아 계신 <b>생전 증여</b>와 <b>전액 승계</b> 중 고르세요.</p>';
   h+=row('총재산 (현금화+승계 대상)',wonShort(e.gross));
   h+=row('채무 정리',e.debt>0?('-'+wonShort(e.debt)):'없음',e.debt>0?'neg':'');
   h+=row('상속재산',wonShort(e.estate));
@@ -7107,20 +7130,52 @@ ACT.sheetNextGen=function(){
   h+=row('상속 후 순재산',wonShort(e.net),'pos');
   if(e.siblings>0) h+=row('다른 자녀 몫 ('+e.siblings+'명 × 20%)','-'+wonShort(e.sibling),'neg');
   h+=row('승계 대상에게',wonShort(e.heirNet),'pos');
+  h+='<div class="note good" style="margin-top:8px"><span class="ic">📜</span><div><b>생전 증여 (추천)</b> — 부모님이 살아 계신 채로 <b>초기 자금 '+wonShort(livingAdv)+' (30%)</b>와 미리 증여받은 주식·지분만 들고 독립합니다. 나머지 <b>'+wonShort(livingLeft)+' (70%)</b>은 부모님 노후 자산으로 남아, 훗날 가족 카드 「📜 업적 보기 → 상속 받기」에서 상속세를 정산하고 받습니다.</div></div>';
+  h+='<div class="note" style="margin-top:6px"><span class="ic">🧬</span><div><b>전액 승계 (은퇴·일괄 상속)</b> — 상속세를 지금 정산하고 주택·차·사업체·가업·기업 지분을 한꺼번에 물려받습니다.</div></div>';
   h+='<div class="inv-h">승계할 자녀</div>';
   ks.forEach(function(k,i){
     var rdy=kidAdultDays(k)<=0;
-    h+='<div class="item"><div class="body"><div class="t">'+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||('자녀'+(i+1)))+'</div>'+
+    var body='<div class="body"><div class="t">'+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||('자녀'+(i+1)))+'</div>'+
       '<div class="d">만 '+kidAgeDisp(k)+'세 · '+(rdy?'성인 — 승계 가능':'만 18세까지 '+kidAdultDays(k)+'일 남음')+'</div>'+
-      ((typeof v19KidPreviewLine==='function')?('<div class="d">🎓 '+v19KidPreviewLine(k)+'</div>'):'')+'</div>'+
-      '<div class="r">'+(rdy
-        ?'<button class="btn sm gold" data-act="nextGen" data-i="'+i+'">승계</button>'
-        :'<button class="btn sm" data-act="heirGrow" data-i="'+i+'">성인까지</button>')+'</div></div>';
+      ((typeof v19KidPreviewLine==='function')?('<div class="d">🎓 '+v19KidPreviewLine(k)+'</div>'):'')+'</div>';
+    if(rdy){
+      h+='<div class="item" style="display:block">'+body+
+        '<div class="btn-row" style="margin-top:7px;flex-direction:column;gap:5px">'+
+        '<button class="btn sm gold" data-act="nextGen" data-i="'+i+'" data-mode="living" style="width:100%;height:auto;min-height:32px;padding:6px 9px;white-space:normal;line-height:1.3">📜 생전 증여 (30% + 미리 준 주식) — 추천</button>'+
+        '<button class="btn sm" data-act="nextGen" data-i="'+i+'" data-mode="full" style="width:100%;height:auto;min-height:32px;padding:6px 9px;white-space:normal;line-height:1.3">🧬 전액 승계 (은퇴·일괄 상속)</button>'+
+        '</div></div>';
+    } else {
+      h+='<div class="item">'+body+
+        '<div class="r"><button class="btn sm" data-act="heirGrow" data-i="'+i+'">성인까지</button></div></div>';
+    }
   });
-  h+='<div class="note warn" style="margin-top:8px"><span class="ic">🧬</span><div>세대교체하면 <b>'+(num(S.gen,1)+1)+'대째</b>로 새로 시작합니다. 나이·학벌·외모는 새로 뽑고, <b>주택·차·사업체·가업·기업 지분</b>은 그대로 물려받습니다. 주식·코인·예금은 현금화되고, 채무는 재산에서 정리됩니다.</div></div>';
+  h+='<div class="note warn" style="margin-top:8px"><span class="ic">🧬</span><div>세대교체하면 <b>'+(num(S.gen,1)+1)+'대째</b>로 새로 시작합니다. 나이·학벌·외모는 새로 뽑고, 전액 승계 시 <b>주택·차·사업체·가업·기업 지분</b>을 그대로 물려받습니다. 주식·코인·예금은 현금화되고, 채무는 재산에서 정리됩니다.</div></div>';
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
   openSheet(h);
 };
+/* v1.9.3b — 선대 업적(최고 직책·칭호·사업체/계열사 수) 기록 헬퍼 */
+function legacyOfficeName(s){
+  s=s||S;
+  var oid=(s.stat&&s.stat.topOffice)?s.stat.topOffice:((s.pol&&s.pol.office)?s.pol.office:'');
+  var st=oid?polStep(oid):null;
+  return st?st.name:'';
+}
+function legacyTitlesOf(old){
+  var t=[];
+  function add(x){ if(x&&t.indexOf(x)<0) t.push(x); }
+  var off=legacyOfficeName(old); if(off) add(off);
+  if(old.v19&&old.v19.heir&&old.v19.heir.title) add(old.v19.heir.title);
+  var rep=num(old.spec&&old.spec.rep,0), nw=num(old.spec&&old.spec.network,0);
+  if(rep>0) add(repTitle(rep).name);
+  if(nw>0) add(netTitle(nw).name);
+  if(old.famBiz&&old.famBiz.name) add(old.famBiz.name);
+  return t;
+}
+function legacyCountsOf(old){
+  var bizN=0; (old.biz||[]).forEach(function(b){ if(b&&!b.sold) bizN++; });
+  var corpN=0; for(var ck in (old.corps||{})){ if(old.corps[ck]&&num(old.corps[ck].amt)>0) corpN++; }
+  return {biz:bizN, sub:(old.subs||[]).length, corp:corpN};
+}
 ACT.nextGen=function(el){
   if(!S.family.married||!S.family.spouse) return toast('결혼한 상태가 아닙니다','bad');
   var ks=heirKids();
@@ -7129,16 +7184,22 @@ ACT.nextGen=function(el){
   var k=ks[i];
   if(!k) return toast('자녀를 찾을 수 없습니다','bad');
   if(kidAdultDays(k)>0) return toast('자녀가 만 18세가 되어야 승계할 수 있습니다','bad');
+  var mode='full';
+  if(el&&typeof el.getAttribute==='function'){ var md=el.getAttribute('data-mode'); if(md==='living'||md==='full') mode=md; }
+  var living=(mode==='living');
 
   var e=estateParts();
   var propsKept=(S.props||[]).slice();
   var heirCash=e.heirNet-e.kept;
   while(heirCash<0&&propsKept.length){ var pp=propsKept.pop(); heirCash+=num(pp.value); }
   heirCash=Math.max(0,Math.round(heirCash));
+  /* v1.9.3b — 생전 증여: 초기 자금 30%는 자녀 몫, 나머지 70%는 부모님이 노후 자산(S.parentEstate)으로 보유 → 훗날 상속 */
+  var adv=living?Math.round(e.heirNet*0.30):0;
+  var parentLeft=living?Math.max(0,Math.round(e.heirNet-adv)):0;
 
   var old=S, oldAge=ageOf(old.day);
   var heirAge=clamp(Math.floor(num(k.age)),20,24);
-  var tier=wealthTierOfNet(e.heirNet);
+  var tier=wealthTierOfNet(living?parentLeft:e.heirNet);
   var eduG=weightedPick(GACHA.edu);
   if(chance(0.55)){
     var near=GACHA.edu.filter(function(x){ return Math.abs(x.tier-num(old.edu.tier))<=1; });
@@ -7152,12 +7213,16 @@ ACT.nextGen=function(el){
   var heirName=k.name||genKidName(k.sex);
   var heirSex=k.sex||'m';
   var dynasty=(old.dynasty||[]).slice();
-  dynasty.push({gen:num(old.gen,1),name:old.name,age:oldAge,peak:num(old.stat&&old.stat.best),
-    nw:e.estate,tax:e.tax,heir:heirName,day0:num(old.dayStart,0),day1:old.day,
+  var cnt=legacyCountsOf(old);
+  dynasty.push({gen:num(old.gen,1),name:old.name,age:oldAge,peak:Math.max(num(old.stat&&old.stat.best),Math.round(netWorth())),
+    nw:e.estate,tax:living?0:e.tax,heir:heirName,day0:num(old.dayStart,0),day1:old.day,
     job:(old.famBiz?old.famBiz.name:(old.job?old.job.name:(old.biz.length?old.biz[0].name:'무직'))),
-    kids:(old.family.kids||[]).length,net:e.heirNet});
+    kids:(old.family.kids||[]).length,net:e.heirNet,
+    office:legacyOfficeName(old),titles:legacyTitlesOf(old),
+    bizCount:cnt.biz,famBiz:(old.famBiz?old.famBiz.name:''),subCount:cnt.sub,corpCount:cnt.corp,
+    living:living,advance:adv,parentLeft:parentLeft});
 
-  var ns=newState({edu:eduG, wealth:W, home:{id:homeId}, car:{id:carId},
+  var ns=newState({edu:eduG, wealth:W, home:{id:(living?'gosi':homeId)}, car:{id:(living?'walk':carId)},
     look:{id:lookId,base:lb}, age:heirAge});
   ns.name=heirName;
   ns.day=old.day;
@@ -7165,17 +7230,25 @@ ACT.nextGen=function(el){
   ns.age0=heirAge-Math.floor(old.day/DAYS_PER_YEAR);
   ns.gen=num(old.gen,1)+1;
   ns.dynasty=dynasty;
-  ns.cash=heirCash;
-  ns.home={id:old.home.id,name:old.home.name,type:old.home.type,rent:old.home.rent,
-    maint:old.home.maint,dep:old.home.dep,value:old.home.value};
-  ns.cars=(old.cars&&old.cars.length)?JSON.parse(JSON.stringify(old.cars)):[];
-  ns.activeCarId=old.activeCarId||(ns.cars.length?ns.cars[0].id:null);
-  normGarage(ns);
-  ns.biz=JSON.parse(JSON.stringify(old.biz||[]));
-  ns.famBiz=old.famBiz?JSON.parse(JSON.stringify(old.famBiz)):null;
-  ns.corps=JSON.parse(JSON.stringify(old.corps||{}));
-  ns.subs=JSON.parse(JSON.stringify(old.subs||[]));
-  ns.props=propsKept;
+  ns.cash=living?adv:heirCash;
+  if(!living){
+    ns.home={id:old.home.id,name:old.home.name,type:old.home.type,rent:old.home.rent,
+      maint:old.home.maint,dep:old.home.dep,value:old.home.value};
+    ns.cars=(old.cars&&old.cars.length)?JSON.parse(JSON.stringify(old.cars)):[];
+    ns.activeCarId=old.activeCarId||(ns.cars.length?ns.cars[0].id:null);
+    normGarage(ns);
+    ns.biz=JSON.parse(JSON.stringify(old.biz||[]));
+    ns.famBiz=old.famBiz?JSON.parse(JSON.stringify(old.famBiz)):null;
+    ns.corps=JSON.parse(JSON.stringify(old.corps||{}));
+    ns.subs=JSON.parse(JSON.stringify(old.subs||[]));
+    ns.props=propsKept;
+  } else {
+    /* 생전 증여 — 자녀는 초기 자금 + 미리 증여받은 주식·지분만 가지고 독립, 부모님 자산은 노후 유산으로 보유 */
+    ns.cars=[]; ns.activeCarId=null;
+    ns.biz=[]; ns.famBiz=null; ns.corps={}; ns.subs=[]; ns.props=[];
+    ns.parentEstate=parentLeft;
+    ns.parentEstateInfo={from:old.name,gen:num(old.gen,1),day:old.day,adv:adv,total:e.heirNet,estate:e.estate,taxEst:e.tax,rate:e.rate};
+  }
   ns.loans=[];
   ns.deposits=[]; ns.holdings={}; ns.coins={};
   var heirGift=(typeof v193ApplyHeirGifts==='function')?v193ApplyHeirGifts(ns, old, i):null;   /* v1.9.3 — 그 자녀에게 증여한 주식·지분 승계 */
@@ -7185,33 +7258,127 @@ ACT.nextGen=function(el){
   ns.gacha.wealth=tier;
   ns.military=heirSex==='f'?'면제':'미필';
   ns.flags={hideDayModal:!!(old.flags&&old.flags.hideDayModal)};
+  if(living&&old.famBiz) ns.flags.famWithheld=1;
   ns.credit=Math.round(clamp(600+ns.cash/250000,600,790));
   ns.mp=old.mp;
   ns.monthKey=ymIndex(ns.day);
   ns.pol=null;
   ns.ledger=[]; ns.hist=[]; ns.news=[]; ns.ach=[];
-  ns.stat={income:0,expense:0,earned:0,worked:0,best:0};
+  ns.stat={income:0,expense:0,earned:0,worked:0,best:0,topOffice:''};
   ns.pendingReceipt=null; ns.offer=null;
   if(typeof v19ApplyHeirOutcome==='function'&&k.eduStarted) v19ApplyHeirOutcome(ns, k, old);
   S=ns; resetAP();
   if(typeof corpTierSync==='function') corpTierSync(true);   /* v1.9.3 — 증여받아 합산된 지분 등급 동기화 */
   news('가문 '+ns.gen+'대째 — '+heirName+' (만 '+heirAge+'세) 시작','good');
-  news(old.name+' → '+heirName+' 승계 · 상속세 '+short(e.tax)+'원 · 승계 재산 '+short(e.heirNet)+'원','info');
+  if(living) news(old.name+' → '+heirName+' 생전 증여 승계 · 초기 자금 '+short(adv)+'원 · 부모님 노후 유산 '+short(parentLeft)+'원 (상속 대기)','info');
+  else news(old.name+' → '+heirName+' 승계 · 상속세 '+short(e.tax)+'원 · 승계 재산 '+short(e.heirNet)+'원','info');
   if(heirGift&&heirGift.val>0) news('📜 '+heirName+'이(가) 증여받았던 주식·지분 '+short(heirGift.val)+'원이 그대로 승계되었습니다 (주식 '+short(heirGift.stockVal)+' · 기업 지분 '+short(heirGift.corpVal)+')','good');
   save(true); render();
 
-  var h='<h3>🧬 '+ns.gen+'대째 시작</h3><p class="lead">'+esc(heirName)+' · 만 '+heirAge+'세 · '+esc(wealthName(tier))+' 가정</p>';
-  h+=row('상속세 ('+(e.tax>0?e.rate+'%':'공제 내')+')',e.tax>0?('-'+wonShort(e.tax)):'0원',e.tax>0?'neg':'');
-  h+=row('승계 재산',wonShort(e.heirNet),'pos');
+  var h='<h3>🧬 '+ns.gen+'대째 시작'+(living?' — 생전 증여':'')+'</h3><p class="lead">'+esc(heirName)+' · 만 '+heirAge+'세 · '+(living?'생전 증여 승계':esc(wealthName(tier))+' 가정')+'</p>';
+  if(living){
+    h+=row('초기 자금 (생전 증여 30%)',wonShort(adv),'pos');
+    h+=row('부모님 노후 유산 (상속 대기)',wonShort(parentLeft),'pos');
+    h+=row('상속세 (상속 받을 때)', '일괄공제 5억 적용 후 정산');
+  } else {
+    h+=row('상속세 ('+(e.tax>0?e.rate+'%':'공제 내')+')',e.tax>0?('-'+wonShort(e.tax)):'0원',e.tax>0?'neg':'');
+    h+=row('승계 재산',wonShort(e.heirNet),'pos');
+  }
   h+=row('학벌',esc(ns.edu.univ));
   if(typeof v19HeirResultRows==='function') h+=v19HeirResultRows(ns);
   h+=row('외모',lb+'점 · '+lookGradeNow().name);
-  h+=row('물려받은 집',esc(ns.home.name));
+  h+=row(living?'거처':'물려받은 집',esc(ns.home.name));
   h+=row('가업',ns.famBiz?esc(ns.famBiz.name):'없음');
   h+=row('사업체',(ns.biz.length?ns.biz.length+'개 · '+esc(ns.biz[0].name):'없음'));
   if(heirGift&&heirGift.val>0) h+=row('📜 증여받은 주식·지분',wonShort(heirGift.val)+' (주식 '+short(heirGift.stockVal)+' · 기업 지분 '+short(heirGift.corpVal)+')','pos');
   h+=row('보유 현금',wonShort(ns.cash));
+  if(living) h+='<div class="note good" style="margin-top:8px"><span class="ic">📜</span><div>부모님이 살아 계셔서 노후 유산 <b>'+wonShort(ns.parentEstate)+'</b>을 보유 중입니다. <b>연애·가족 → 📜 업적 보기</b>에서 <b>상속 받기</b>로 상속세 정산 후 받을 수 있습니다.</div></div>';
   h+='<div class="note good" style="margin-top:8px"><span class="ic">📜</span><div>가문 '+(ns.dynasty.length+1)+'대째가 시작됐습니다. <b>연애·가족</b> 탭의 가문 연대기에 기록이 남습니다.</div></div>';
+  h+='<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>';
+  openSheet(h);
+};
+
+/* ---------------- 📜 부모님 업적 보기 · 부모님 유산 상속 (v1.9.3b) ---------------- */
+var PARENT_BG={
+  dirt:{icon:'🥢', bg:'부모님은 공장과 일용직을 전전하며 300만 원 빚까지 떠안으셨습니다. 그럼에도 자식 하나는 굶기지 않고 키워 주셨습니다.', perk:'초기 자금 20만 원 · 부모님 빚 300만 원'},
+  poor:{icon:'🍚', bg:'평범한 서민 가장 — 맞벌이로 월세방을 꾸리며 90만 원을 모아 주셨습니다. 사치는 없었지만 밥상은 늘 따뜻했습니다.', perk:'초기 자금 90만 원'},
+  middle:{icon:'🏠', bg:'중산층 — 동네 가게와 월급으로 3,000만 원 종잣돈을 마련해 주셨습니다. 결혼 자금 일부까지 보태 주실 만큼 알뜰하게 사셨습니다.', perk:'초기 자금 300만 원 · 결혼 일부 지원'},
+  rich:{icon:'💰', bg:'자산가 — 사업과 부동산으로 자산을 불려 1,500만 원의 종잣돈을 쥐여 주셨습니다.', perk:'초기 자금 1,500만 원'},
+  gold:{icon:'👑', bg:'금수저 — 중견기업과 꼬마빌딩을 일군 기업인 부모님. 1억 2,000만 원의 종잣돈과 가업 승계의 기회를 남겨 주셨습니다.', perk:'초기 자금 1억 2,000만 원 · 가업 승계 기회'}
+};
+function parentBgOf(w){ return PARENT_BG[w]||PARENT_BG.middle; }
+function parentLegacyHtml(){
+  var d=(S.dynasty||[]);
+  var h='';
+  var pe=num(S.parentEstate,0), ei=S.parentEstateInfo||null;
+  if(!d.length){
+    var wd=wealthName(S.parentWealth), bg=parentBgOf(S.parentWealth);
+    h+='<p class="lead">1대 창업주 세대 — 부모님(어머니·아버지)은 <b>'+bg.icon+' '+esc(wd)+'</b>입니다.</p>';
+    h+=row('부모 재력',bg.icon+' '+esc(wd));
+    h+=row('초기 지원',esc(bg.perk));
+    h+='<div class="note"><span class="ic">'+bg.icon+'</span><div><b>부모님의 배경</b><br>'+esc(bg.bg)+'</div></div>';
+    var fb=familyBizDef(S.parentWealth);
+    if(fb) h+=row('부모님 가업',esc(fb.name)+' · '+wonShort(fb.val[0])+' ~ '+wonShort(fb.val[1]));
+    h+='<div class="note good" style="margin-top:8px"><span class="ic">📜</span><div>지금은 1대 창업주입니다 — 쌓아 올린 직책·순자산·사업체가 2세 승계 때 <b>가문 연대기</b>와 이 화면에 업적으로 기록됩니다.</div></div>';
+    return h;
+  }
+  var p=d[d.length-1];
+  h+='<p class="lead">'+(num(p.gen,1))+'대 '+esc(p.name||'선대')+' — 나의 부모 세대</p>';
+  h+=row('세대',(num(p.gen,1))+'대 · '+esc(p.name||'-')+' (만 '+num(p.age,0)+'세까지)');
+  h+=row('최고 직책', p.office?('🏛️ '+esc(p.office)):'없음');
+  var peak=Math.max(num(p.peak,0),num(p.nw,0),num(p.net,0));
+  h+=row('최대 순자산',wonShort(peak),'pos');
+  var bc=(p.bizCount==null)?null:num(p.bizCount,0);
+  h+=row('최종 사업체', bc==null?'기록 없음':(bc+'곳'+(p.famBiz?(' · '+esc(p.famBiz)):'')));
+  var hasSub=(p.subCount!=null||p.corpCount!=null);
+  var subN=num(p.subCount,0)+num(p.corpCount,0);
+  h+=row('계열사', hasSub?(subN+'곳'+(num(p.corpCount,0)?(' (기업 지분 '+num(p.corpCount,0)+'곳)'):'')):'기록 없음');
+  var ttl=(p.titles&&p.titles.length)?p.titles.join(' · '):(p.job||'');
+  h+=row('대표 업적·칭호',ttl?esc(ttl):'기록 없음');
+  h+=row('승계 방식', p.living?'생전 증여 (부모님 생존)':'은퇴 · 일괄 상속');
+  if(p.day0!=null&&p.day1!=null) h+=row('활동 기간',dateFull(num(p.day0))+' ~ '+dateFull(num(p.day1)));
+  if(d.length>1){
+    h+='<div class="inv-h">역대 선대</div>';
+    for(var j=d.length-2;j>=0;j--){
+      var x=d[j];
+      h+='<div class="item"><div class="body"><div class="t">'+num(x.gen,1)+'대 '+esc(x.name||'-')+(x.office?' <span class="tag gold">'+esc(x.office)+'</span>':'')+'</div>'+
+        '<div class="d">최대 순자산 '+short(Math.max(num(x.peak,0),num(x.nw,0),num(x.net,0)))+((x.titles&&x.titles.length)?(' · '+esc(x.titles.join(' · '))):'')+'</div></div></div>';
+    }
+  }
+  if(pe>0){
+    h+='<div class="divider"></div>';
+    h+='<div class="inv-h">부모님 노후 자산 <span>상속 대기</span></div>';
+    if(ei) h+=row('생전 증여 초기 자금',wonShort(num(ei.adv,0)));
+    h+=row('부모님 보유 유산 (상속 대기)',wonShort(pe),'pos');
+    h+='<div class="note good" style="margin-top:6px"><span class="ic">📜</span><div>부모님이 살아 계셔서 이 유산을 노후 자금으로 보유 중입니다. <b>상속 받기</b>를 누르면 상속세(일괄공제 5억 + 10~40%)를 정산하고 남은 금액을 받습니다.</div></div>';
+    h+='<button class="btn gold full" data-act="claimInheritance" style="margin-top:8px">📜 상속 받기 (상속세 정산 후 수령)</button>';
+  } else if(ei && ei.claimedDay!=null){
+    h+=row('상속 완료', wonShort(num(ei.net,0))+'원 수령 · 상속세 '+short(num(ei.tax,0))+'원 ('+dateFull(num(ei.claimedDay))+')','pos');
+  }
+  return h;
+}
+ACT.sheetParentLegacy=function(){
+  openSheet('<h3>📜 부모님 업적</h3>'+parentLegacyHtml());
+};
+ACT.claimInheritance=function(){
+  if(!(num(S.parentEstate,0)>0)) return toast('상속받을 부모님 유산이 없습니다','info');
+  var gross=Math.round(num(S.parentEstate));
+  var t=inheritTaxOf(gross);
+  var net=Math.max(0,gross-t.tax);
+  S.cash=num(S.cash)+net;
+  S.parentEstate=0;
+  var info=S.parentEstateInfo||{};
+  info.gross=gross; info.tax=t.tax; info.net=net; info.rate=t.rate; info.claimedDay=S.day;
+  S.parentEstateInfo=info;
+  if(S.dynasty&&S.dynasty.length){ var last=S.dynasty[S.dynasty.length-1]; last.estateClaimed=net; last.estateTax=t.tax; last.claimDay=S.day; }
+  news('📜 부모님 유산 상속 — 상속세 '+short(t.tax)+'원 정산 후 '+short(net)+'원 수령','good');
+  save(true); render();
+  var h='<h3>📜 부모님 유산 상속</h3><p class="lead">부모님이 남기신 유산을 상속세 정산 후 받았습니다.</p>';
+  h+=row('부모님 유산',wonShort(gross));
+  h+=row('일괄공제','5억 · 과세표준 '+wonShort(t.base));
+  h+=row('상속세 ('+(t.rate>0?t.rate+'%':'공제 내')+')',t.tax>0?('-'+wonShort(t.tax)):'0원',t.tax>0?'neg':'');
+  h+=row('실수령',wonShort(net),'pos');
+  h+=row('보유 현금',wonShort(S.cash));
   h+='<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>';
   openSheet(h);
 };
@@ -7248,6 +7415,7 @@ function successionCard(){
   var heir=heirPick();
   b+=row('승계 후보',esc(heir.name||'자녀')+' · 만 '+kidAgeDisp(heir)+'세'+(kidAdultDays(heir)<=0?' (성인)':' ('+kidAdultDays(heir)+'일 후 성인)'));
   if(typeof v19HeirPreviewHtml==='function') b+=v19HeirPreviewHtml(heir);
+  b+='<div class="mini" style="margin-top:4px">생전 증여(초기 자금 30% + 미리 준 주식·지분) 또는 전액 승계 중 선택</div>';
   b+='<button class="btn slate full" data-act="sheetNextGen" style="margin-top:8px">🧬 2세에게 물려주기</button>';
   return card('2세 세대교체',(num(S.gen,1)+1)+'대째',b,'🧬');
 }
@@ -7260,8 +7428,8 @@ function dynastyCard(){
     return card('가문 연대기','1대',b,'📜');
   }
   d.slice().reverse().forEach(function(x){
-    b+='<div class="item"><div class="body"><div class="t">'+x.gen+'대 '+esc(x.name)+' <span class="tag">'+esc(x.job||'')+'</span></div>'+
-      '<div class="d">만 '+x.age+'세까지 · 최종 순자산 '+short(x.nw)+' · 상속세 '+short(x.tax)+' → '+esc(x.heir||'')+'</div></div></div>';
+    b+='<div class="item"><div class="body"><div class="t">'+x.gen+'대 '+esc(x.name)+' <span class="tag">'+esc(x.job||'')+'</span>'+(x.office?' <span class="tag gold">'+esc(x.office)+'</span>':'')+'</div>'+
+      '<div class="d">만 '+x.age+'세까지 · 최종 순자산 '+short(x.nw)+' · '+(x.living?'생전 증여 승계':'상속세 '+short(x.tax))+' → '+esc(x.heir||'')+'</div></div></div>';
   });
   var peaks=d.map(function(x){ return num(x.peak); }).concat([netWorth()]);
   b+='<div class="mini" style="margin-top:6px">가문 최고 순자산 '+short(Math.max.apply(null,peaks))+'</div>';
@@ -12659,7 +12827,7 @@ function specGuideHtml(){
   h+='<div class="note"><span class="ic">🏢</span><div><b>② 사업·CEO 경력·성과 (최대 +38점)</b><br>'+
     '사업체를 오래 운영할수록 <b>경력</b>(연 2점 · 최대 18점), 기업가치·지점·월 순익이 클수록 <b>경영 성과</b>(최대 20점)가 스펙에 반영됩니다. 현재 사업 경력 '+p.bizYrs.toFixed(1)+'년 · 경영 성과 '+p.bizPerf+'/100.</div></div>';
   h+='<div class="note"><span class="ic">💼</span><div><b>③ 취업·입대</b><br>'+
-    '직장 경력도 연 2점. 미필이면 입대(18개월)로 경력 +1년(2점)과 병역 가산을 받습니다. <span class="mini">(사업 중에는 입대 불가)</span></div></div>';
+    '직장 경력도 연 2점. 미필이면 입대(18개월)로 경력 +1년(2점)과 병역 가산을 받습니다. <span class="mini">(사업체 보유 중에도 전문경영인 위임으로 입대 가능)</span></div></div>';
   h+='<div class="note"><span class="ic">📜</span><div><b>④ 어학·자격증 마무리</b><br>'+
     '어학 5.0(18점)은 만점 — 남았다면 자격증으로 최대 45점까지. 현재 '+Math.round(p.lang)+'/18 · '+Math.round(p.cert)+'/45</div></div>';
   h+='<button class="btn pri full" data-act="eduGuideGo" style="margin-top:10px">🏫 학벌·경력 업그레이드 보러 가기</button>';
