@@ -93,7 +93,7 @@ input,select{font-family:inherit;font-size:14px}
 /* ================= LAYOUT ================= */
 main{flex:1 1 auto;padding:0 14px calc(168px + env(safe-area-inset-bottom));min-width:0}
 .screen{display:flex;flex-direction:column;gap:12px;min-width:0;padding-top:14px;animation:fade .18s ease}
-@keyframes fade{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
 
 /* ================= CARDS ================= */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;min-width:0}
@@ -668,7 +668,7 @@ details.acc.plain>summary{font-size:11.5px;font-weight:700;min-height:40px;paddi
    리얼 인생 타이쿤 v1.0 REAL — core utilities
    ========================================================================= */
 'use strict';
-var APP_VER='v1.9 REAL';
+var APP_VER='v1.9.1 REAL';
 var SAVE_VERSION=7;
 var KEY_AUTO='rlt_save_auto', KEY_SLOT='rlt_slot_', KEY_UI='rlt_ui', KEY_MP='rlt_mp_room', KEY_META='rlt_meta';
 var START_Y=2026, START_M=3, START_D=2;   /* 2026-03-02 (월) 고1 입학 */
@@ -745,7 +745,7 @@ function queueSheet(fn){
   if(hasSheet()){ _sheetQueue.push(fn); }
   else { fn(); }
 }
-function openSheet(html){ var w=$('sheetWrap'); if(!w) return; $('sheet').innerHTML='<div class="grab"></div><button class="sheet-x" data-act="closeSheet" aria-label="닫기">✕</button>'+html; w.classList.add('on'); }
+function openSheet(html){ var w=$('sheetWrap'); if(!w) return; var sh=$('sheet'); sh.innerHTML='<div class="grab"></div><button class="sheet-x" data-act="closeSheet" aria-label="닫기">✕</button>'+html; try{ sh.scrollTop=0; }catch(e){} w.classList.add('on'); }
 function closeSheet(){
   var w=$('sheetWrap'); if(w) w.classList.remove('on');
   if(_sheetQueue.length){ var next=_sheetQueue.shift(); setTimeout(function(){ if(!hasSheet()) next(); },40); }
@@ -2633,6 +2633,85 @@ var V19_TIPS=[
 function v19TipDef(id){ for(var i=0;i<V19_TIPS.length;i++) if(V19_TIPS[i].id===id) return V19_TIPS[i]; return V19_TIPS[0]; }
 
 /* =========================================================================
+   DATA 6 — v1.9.1 REAL · ⚔️ 기업별 적대도(hostility) · 😱 공포도(fear)
+                        · 🔥 복수(집중 보복) · 🤝 협상(화해·지분·제휴·굴복)
+   ========================================================================= */
+
+/* ---------------- 내 공작별 적대도·공포도 상승치 ---------------- */
+var V191_ATK_GAIN={
+  smear:{h:12,f:8},  poach:{h:12,f:8},  dump:{h:12,f:8},  tax:{h:16,f:10},  ma:{h:18,f:12},
+  sue:{h:14,f:12},   seize:{h:16,f:14}, agm:{h:12,f:10}
+};
+
+/* ---------------- 적대도 단계 (25 / 55 / 80) ---------------- */
+var V191_HOST_STAGES=[
+  {min:80, id:'war',     name:'전면전', icon:'⚔️', tone:'red'},
+  {min:55, id:'hostile', name:'적대',   icon:'🔥', tone:'red'},
+  {min:25, id:'warn',    name:'경계',   icon:'⚠️', tone:'gold'},
+  {min:0,  id:'calm',    name:'평온',   icon:'🕊️', tone:''}
+];
+
+/* ---------------- 공포도 단계 (25 / 55 / 80 / 95) ---------------- */
+var V191_FEAR_STAGES=[
+  {min:95, id:'surrender', name:'굴복 직전', icon:'🏳️', tone:'red',  short:'굴복 직전'},
+  {min:80, id:'panic',     name:'패닉',      icon:'😱', tone:'red',  short:'패닉'},
+  {min:55, id:'fear',      name:'공포',      icon:'😰', tone:'gold', short:'공포'},
+  {min:25, id:'tense',     name:'긴장',      icon:'😬', tone:'',     short:'긴장'},
+  {min:0,  id:'calm',      name:'평온',      icon:'😐', tone:'',     short:'평온'}
+];
+
+/* ---------------- 복수(집중 보복) 유형 5종 ---------------- */
+var V191_REVENGE_TYPES=[
+  {id:'lawsuit', name:'경고·소송 반격', icon:'⚖️', kind:'lawsuit',
+   desc:'법무법인을 동원한 손해배상 소송과 내용증명',
+   playerHit:'법적 대응 비용이 나가고 인지도가 흔들립니다.'},
+  {id:'media', name:'언론 플레이', icon:'📰', kind:'smear',
+   desc:'주요 언론과 온라인 커뮤니티에 부정 기사를 흘립니다',
+   playerHit:'사업체 별점과 인지도가 타격을 입습니다.'},
+  {id:'tax', name:'세무·규제 제보', icon:'🚨', kind:'tax',
+   desc:'국세청과 규제기관에 익명 제보를 넣습니다',
+   playerHit:'세무조사·추징금 위험이 커집니다.'},
+  {id:'raid', name:'적대적 지분 매집', icon:'📉', kind:'ma',
+   desc:'내 사업체 지분을 노려 적대적 매집에 나섭니다',
+   playerHit:'핵심 사업장 매출이 흔들리고 방어자금이 나갑니다.'},
+  {id:'supply', name:'공급망·매출 견제', icon:'⛓️', kind:'dump',
+   desc:'거래처와 공급망을 압박해 매출을 옥죄입니다',
+   playerHit:'전 사업장 매출이 타격을 입습니다.'}
+];
+function v191RevengeDef(id){
+  for(var i=0;i<V191_REVENGE_TYPES.length;i++) if(V191_REVENGE_TYPES[i].id===id) return V191_REVENGE_TYPES[i];
+  return V191_REVENGE_TYPES[0];
+}
+
+/* ---------------- 공포에 질린 기업의 대사 ---------------- */
+var V191_QUOTES={
+  calm:[
+    '“회장님, 잠시 앉아서 이야기하시죠. 서로 윈윈할 방법이 있습니다.”',
+    '“이쯤에서 적당히 선을 긋는 게 서로 좋지 않겠습니까?”'
+  ],
+  awe:[
+    '“더는 감당할 수 없습니다… 합의금을 드리겠습니다. 제발 멈춰 주십시오.”',
+    '“이사회가 겁에 질렸습니다. 협상 테이블에 앉아 주시겠습니까?”'
+  ],
+  panic:[
+    '{N} 그룹 이사회가 패닉에 빠졌습니다. “제발 멈춰 주십시오… 무엇이든 맞추겠습니다”',
+    '{N} 임원진이 밤새 긴급 이사회를 열었습니다 — “어떻게든 협상 테이블에 앉아야 합니다”'
+  ],
+  surrender:[
+    '{N} 회장이 고개를 숙입니다 — “경영권을 넘기겠습니다. 부디 회사를 살려 주십시오.”',
+    '{N} 그룹 이사회가 백기를 들었습니다. “자진해서 계열사로 들어가겠습니다… 제발 멈춰 주십시오.”'
+  ]
+};
+
+/* ---------------- 공포로 복수를 포기·철수할 때의 대사 ---------------- */
+var V191_COLLAPSE_LINES=[
+  '{N} 측이 보복을 검토했으나 회장님의 위세에 압도되어 전면 철수했습니다',
+  '{N} 법무팀이 소송 준비를 하다가 서류를 덮었습니다 — “이길 수가 없습니다”',
+  '{N} 측이 기자를 불러 놓고도 “기사 나가면 우리가 더 큰일 난다”라며 취재를 접었습니다',
+  '{N} 이사회가 “회장님 건드리면 회사가 사라집니다”라며 보복 계획을 폐기했습니다'
+];
+
+/* =========================================================================
    STATE
    ========================================================================= */
 var S=null;
@@ -2736,6 +2815,7 @@ function newState(g){
   s.mp=mpDefault();
   s.dg=v15DgFix(null); s.v15=v15StateFix(null); s.v17=v17StateFix(null);
   s.v19=(typeof v19StateFix==='function')?v19StateFix(null, 0):null;
+  s.v191=(typeof v191StateFix==='function')?v191StateFix(null):null;
   s.news=[{t:0, txt:'만 '+age+'세 · 통장 '+short(g.wealth.cash)+'원. 이제 내 인생은 내가 꾸린다.', tone:'info'}];
   attachCar(s);
   return s;
@@ -2856,6 +2936,7 @@ function migrate(o){
   });
   if(typeof v19NormKids==='function') v19NormKids(s);
   if(typeof v19NormState==='function') v19NormState(s);
+  s.v191=v191StateFix(s.v191);
   return s;
 }
 
@@ -2926,7 +3007,12 @@ function kidCost(k){
 }
 function selfKids(){ return (S.family.kids||[]).filter(function(k){ return k.custody!=='spouse'; }); }
 function awayKids(){ return (S.family.kids||[]).filter(function(k){ return k.custody==='spouse'; }); }
-function kidsCost(){ return sum(selfKids(),function(k){ return kidCost(k)+((typeof v19KidExtraCost==='function')?v19KidExtraCost(k):0); }); }
+function kidsCost(){
+  var t=sum(selfKids(),function(k){ return kidCost(k); });
+  /* v1.9.1 — 비양육 자녀도 선택한 교육 코스의 추가 교육비를 지원 */
+  (S.family.kids||[]).forEach(function(k){ if(typeof v19KidExtraCost==='function') t+=v19KidExtraCost(k); });
+  return t;
+}
 /* 이혼 후 배우자 양육 자녀에게 보내는 양육비 (양육비의 60%) */
 function childSupport(){ return Math.round(sum(awayKids(),function(k){ return kidCost(k)*0.6; })); }
 function loanDue(l){
@@ -3168,6 +3254,7 @@ function advanceDay(n){
   if(typeof v15QueueEmergency==='function') queueSheet(v15QueueEmergency);
   if(typeof v17QueueNegotiation==='function') queueSheet(v17QueueNegotiation);
   if(typeof v19QueueEvent==='function') v19QueueEvent();
+  if(typeof v191QueueOffer==='function') v191QueueOffer();
 }
 function endOfDay(){
   var h=S.health;
@@ -3343,6 +3430,7 @@ function settleMonth(){
   S.family.kids.forEach(function(kk){ kk.age=num(kk.age)+1/12; });
   /* v1.9 — 자녀 교육 성장·이벤트 / 연인·친구 관계 / 컬렉션·자선재단 */
   if(typeof v19MonthlyTick==='function') v19MonthlyTick();
+  if(typeof v191MonthlyTick==='function') v191MonthlyTick();
   /* v1.6 — 결혼 성향별 패시브 월간 정산 */
   if(typeof v16MonthlyTick==='function') v16MonthlyTick();
   /* v1.7 — 본사 사기·해외 지사·킹메이커 정산 */
@@ -4880,8 +4968,50 @@ function renderTabs(){
   });
   tb.innerHTML=h;
 }
+/* v1.9.1 — 같은 화면에서 render() 시 스크롤 위치·열어 둔 <details> 보존 */
+var __rltLastView='';
+function rltViewKey(){
+  return String(UI.tab||'')+'|'+String((UI.sub&&UI.sub[UI.tab])||'')+'|'+String(UI.v17hq||'')+'|'+String(UI.v17lux||'')+'|'+String(UI.v181hr||'');
+}
+function rltCaptureDetails(el){
+  var out=[]; if(!el||!el.querySelectorAll) return out;
+  var ds=el.querySelectorAll('details'), cnt={};
+  for(var i=0;i<ds.length;i++){
+    var s=ds[i].querySelector&&ds[i].querySelector('summary');
+    var t=s?String(s.textContent||'').trim():('#'+i);
+    cnt[t]=(cnt[t]||0)+1;
+    out.push({t:t, n:cnt[t], open:!!ds[i].open, i:i});
+  }
+  return out;
+}
+function rltRestoreDetails(el, arr){
+  if(!arr||!arr.length||!el||!el.querySelectorAll) return;
+  var ds=el.querySelectorAll('details'), cnt={}, used={};
+  for(var i=0;i<ds.length;i++){
+    var s=ds[i].querySelector&&ds[i].querySelector('summary');
+    var t=s?String(s.textContent||'').trim():('#'+i);
+    cnt[t]=(cnt[t]||0)+1;
+    for(var a=0;a<arr.length;a++){
+      if(arr[a].t===t&&arr[a].n===cnt[t]){ ds[i].open=!!arr[a].open; used[a]=1; break; }
+    }
+  }
+  /* summary 문구가 바뀐 details(예: 자녀 코스 변경으로 제목 변경)는 원래 위치로 보정 */
+  for(var b=0;b<arr.length;b++){
+    if(used[b]||!arr[b].open) continue;
+    if(arr[b].i<ds.length&&!used['i'+arr[b].i]){ ds[arr[b].i].open=true; used['i'+arr[b].i]=1; used[b]=1; }
+  }
+}
 function renderScreen(){
   var el=$('screen'); if(!el||!S) return;
+  var vk=rltViewKey();
+  var same=(vk===__rltLastView && !!(el.innerHTML||''));
+  var prevY=0, prevST=0, dets=[];
+  if(same){
+    try{ prevY=num(window.pageYOffset||window.scrollY||0,0); }catch(e){}
+    if(!prevY){ try{ prevY=num(document.documentElement&&document.documentElement.scrollTop,0)||num(document.body&&document.body.scrollTop,0); }catch(e){} }
+    prevST=num(el.scrollTop,0);
+    dets=rltCaptureDetails(el);
+  }
   var html='';
   if(UI.tab==='home') html=pageHome();
   else if(UI.tab==='work') html=pageWork();
@@ -4889,8 +5019,25 @@ function renderScreen(){
   else if(UI.tab==='love') html=pageLove();
   else html=pageAll();
   el.innerHTML=html;
-  el.scrollTop=0;
-  try{ window.scrollTo(0,0); }catch(e){}
+  if(same){
+    rltRestoreDetails(el, dets);
+    try{ el.scrollTop=prevST; }catch(e){}
+    if(prevY>0){
+      try{ window.scrollTo(0,prevY); }catch(e){}
+      var _ry=prevY;
+      try{
+        if(typeof requestAnimationFrame==='function'){
+          requestAnimationFrame(function(){ try{ window.scrollTo(0,_ry); }catch(e){} });
+          requestAnimationFrame(function(){ requestAnimationFrame(function(){ try{ if(Math.abs(num(window.pageYOffset||window.scrollY||0,0)-_ry)>2) window.scrollTo(0,_ry); }catch(e){} }); });
+        }
+      }catch(e){}
+      try{ setTimeout(function(){ try{ var y2=num(window.pageYOffset||window.scrollY||0,0); if(Math.abs(y2-_ry)>2) window.scrollTo(0,_ry); }catch(e){} },0); }catch(e){}
+    }
+  } else {
+    el.scrollTop=0;
+    try{ window.scrollTo(0,0); }catch(e){}
+  }
+  __rltLastView=vk;
 }
 function chips(list, cur, tab){
   var h='<div class="chips">';
@@ -4985,6 +5132,8 @@ function pageHome(){
 
   /* 실시간 속보 */
   if(typeof v15FlashStrip==='function') h+=v15FlashStrip();
+  /* v1.9.1 — 대기 중인 협상·복수 알림 바 */
+  if(typeof v191AlertBar==='function') h+=v191AlertBar();
 
   /* 재무 요약 */
   h+=moneyCard();
@@ -5536,7 +5685,7 @@ function familyPage(){
       S.family.kids.forEach(function(k,i){
         var away=k.custody==='spouse';
         h+=row((k.sex==='f'?'👧 ':'👦 ')+esc(k.name||('자녀 '+(i+1))),
-          '만 '+kidAgeDisp(k)+'세'+(kidAdultDays(k)<=0?' · 성인':'')+' · '+(away?'양육권 배우자':'월 '+short(kidCost(k))));
+          '만 '+kidAgeDisp(k)+'세'+(kidAdultDays(k)<=0?' · 성인':'')+' · '+(away?'전 배우자 양육':'월 '+short(kidCost(k))));
       });
       if(awayKids().length) h+=row('양육비 지급',short(childSupport())+'/월','neg');
     } else h+=row('자녀','아직 없음');
@@ -9014,6 +9163,7 @@ function v15AttackProb(kind, t){
   var my=Math.max(1,netWorth());
   if(num(t.value)>my*3) p-=0.15; else if(num(t.value)<my*0.6) p+=0.10;
   if(t.kind==='ai'&&t.big&&kind==='ma') p-=0.10;
+  if(t.kind==='ai'&&typeof v191AttackProbBonus==='function') p+=v191AttackProbBonus(t.idx);
   return clamp(p,0.12,0.92);
 }
 function v15CoolLeft(t){
@@ -9078,6 +9228,7 @@ function v15AttackResultSheet(a, t, ok, lines, cost){
     lines.slice(1).forEach(function(x){ h+='<div class="ps-row"><span>'+esc(x)+'</span></div>'; });
     h+='</div>';
   }
+  if(typeof v191ResultActions==='function') h+=v191ResultActions(t.idx);
   h+='<button class="btn pri full" data-act="go" data-tab="work" data-sub="rank" style="margin-top:10px">재계 순위 보기</button>';
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
   openSheet(h);
@@ -9091,6 +9242,7 @@ ACT.v15AttackSheet=function(el){
   h+='<p class="lead">'+esc(t.sector)+' · 재계 가치 '+short(t.value)+'원 · '+(t.kind==='friend'?'멀티 친구':'재계 경쟁 기업')+'</p>';
   if(t.kind==='friend') h+='<div class="note"><span class="ic">🤝</span><div>친구 화면에 <b>긴급 대응 모달</b>이 떠서 방어·역공·합의 중 선택합니다. 결과는 다음 동기화에 반영됩니다.</div></div>';
   else h+='<div class="note"><span class="ic">🏢</span><div>공작이 성공하면 상대 기업가치가 바로 내려가고 재계 순위에 반영됩니다.</div></div>';
+  if(t.kind==='ai'&&typeof v191AttackSheetNote==='function') h+=v191AttackSheetNote(t.idx);
   var left=0;
   h+='<div class="note good" style="margin-top:6px"><span class="ic">♾️</span><div><b>공작 무제한</b> — 횟수·쿨다운 제한 없이 현금만 있으면 몇 번이든 연속 공작할 수 있습니다.</div></div>';
   V15_ATTACKS.forEach(function(a){
@@ -9116,17 +9268,26 @@ ACT.v15Attack=function(el){
   var p=v15AttackProb(kind,t);
   var ok=chance(p);
   var lines=[];
+  var modBefore=(typeof v15AiModOf==='function')?v15AiModOf(t.idx):1;
+  var effMult=(typeof v191AttackMult==='function')?v191AttackMult(t.idx):1;
   if(ok){
-    lines=v15HitAi(t.idx, kind, 1);
+    lines=v15HitAi(t.idx, kind, effMult);
   } else {
     v15SetAiMod(t.idx, 1.01);
     v15Log('❌ 공작 실패 — '+t.name+' 측이 사전에 알아챘습니다 ('+a.name+')','warn','❌');
     lines=['공작이 사전에 적발됐습니다 — 비용만 날아갔습니다.'];
   }
   v.hostile[String(t.idx)]=S.day+90;
+  if(typeof v191OnMyAttack==='function'){
+    var modAfter=(typeof v15AiModOf==='function')?v15AiModOf(t.idx):modBefore;
+    var ir=v191OnMyAttack(t.idx, 'attack:'+kind, ok, modBefore, modAfter);
+    if(ir&&ir.line) lines.push(ir.line);
+    if(ir&&ir.event&&ir.event.text) lines.push(ir.event.text);
+  }
   if(typeof corpTierSync==='function') corpTierSync(true);
   save(true); render();
   v15AttackResultSheet(a, t, ok, lines, cost);
+  if(typeof v191QueueOffer==='function') v191QueueOffer();
 };
 
 /* ---------------- AI 선제 공격 (싱글) ---------------- */
@@ -9312,7 +9473,13 @@ function v15ResolvePending(p, response){
   var dmgLines=v15ApplyIncomingDamage(p.kind, mult, p);
   if(comp>0){ S.cash=num(S.cash)+comp; dmgLines.push('배상금 +'+short(comp)+'원 입금'); }
   var idx=aiIdxFromId(p.from);
-  if(atkHit && p.mode==='ai' && idx>=0) v15SetAiMod(idx, response==='counter'?0.94:0.97);
+  if(atkHit && p.mode==='ai' && idx>=0){
+    v15SetAiMod(idx, response==='counter'?0.94:0.97);
+    if(typeof v191OnCrushedRevenge==='function'){
+      var crv=v191OnCrushedRevenge(idx, response);
+      if(crv&&crv.line) dmgLines.push(crv.line);
+    }
+  }
   var txt='🛡️ '+p.fromName+' '+a.icon+' '+a.name+' 대응 — '+label+(comp>0?' · 사과문 게재·배상금 '+short(comp)+'원':(ok&&response==='defend'?' · 상대 기업가치 타격':''));
   v15Log(txt, (ok&&response!=='settle')?'good':(response==='settle'?'info':'bad'),
     response==='defend'?'🛡️':response==='counter'?'🔥':'💸');
@@ -9524,7 +9691,7 @@ function v15RankRow(e, rank){
   h+='<div class="body"><div class="t v15-rkt">'+esc(e.name)+
     (e.kind==='me'?' <span class="tag gold">내 회사</span>':'')+
     (e.kind==='friend'?' <span class="tag em">친구</span>':'')+
-    (e.kind==='ai'&&e.big?'':'')+(e.kind==='ai'&&typeof corpIsOwner==='function'&&corpIsOwner(e.idx)?' <span class="tag gold">👑 내 계열사</span>':'')+'</div>'+
+    (e.kind==='ai'&&e.big?'':'')+(e.kind==='ai'&&typeof corpIsOwner==='function'&&corpIsOwner(e.idx)?' <span class="tag gold">👑 내 계열사</span>':'')+(e.kind==='ai'&&typeof v191RowBadge==='function'?v191RowBadge(e.idx):'')+'</div>'+
     '<div class="d">'+esc(e.sector||'')+(e.kind==='friend'&&e.tier?' · '+esc(e.tier):'')+(e.kind==='ai'&&e.big?' · 대기업':'')+'</div></div>';
   h+='<div class="r">';
   if(e.kind==='me') h+='<span class="tag gold">내 그룹</span>';
@@ -10770,11 +10937,19 @@ function v17AgmResolve(key, act){
 ACT.v17Agm=function(el){
   var key=el.getAttribute('data-t'), act=el.getAttribute('data-a');
   var before=num(S.cash);
+  var numKey=Number(key), aiIdx=(isFinite(numKey)&&CORPS[numKey])?numKey:-1;
+  var modBefore=(aiIdx>=0&&typeof v15AiModOf==='function')?v15AiModOf(aiIdx):1;
   var r=v17AgmResolve(key,act);
   if(!r||r.why) return toast(r&&r.why?r.why:'실행할 수 없습니다','bad');
+  if(aiIdx>=0&&typeof v191OnMyAttack==='function'){
+    var ir=v191OnMyAttack(aiIdx,'agm:'+act,r.ok,modBefore,v15AiModOf(aiIdx));
+    if(ir&&ir.line) r.lines.push(ir.line);
+    if(ir&&ir.event&&ir.event.text) r.lines.push(ir.event.text);
+  }
   v17Log('⚖️ 임시 주주총회 — '+(r.ok?'✅ ':'❌ ')+r.label+' · '+r.lines[0], r.ok?'good':'warn');
   save(true); render();
-  v17ResultSheet('⚖ 임시 주주총회', r, before);
+  v17ResultSheet('⚖ 임시 주주총회', r, before, aiIdx>=0?aiIdx:undefined);
+  if(typeof v191QueueOffer==='function') v191QueueOffer();
 };
 function v17SueProb(i){
   var c=CORPS[i]; if(!c) return 0;
@@ -10793,6 +10968,7 @@ ACT.v17Sue=function(el){
   S.cash-=cost;
   var p=v17SueProb(i), ok=chance(p);
   var r={ok:ok, label:ok?'소송 승소':'소송 패소', lines:[]};
+  var modB1=(typeof v15AiModOf==='function')?v15AiModOf(i):1;
   if(ok){
     var award=Math.min(Math.round(num(c.cap)*0.01), cost*10);
     S.cash=num(S.cash)+award;
@@ -10803,10 +10979,16 @@ ACT.v17Sue=function(el){
     v15SetAiMod(i,1.01);
     r.lines.push('패소 — 소송 비용 '+short(cost)+'원 손실, 인지도 -3');
   }
+  if(typeof v191OnMyAttack==='function'){
+    var ir1=v191OnMyAttack(i,'sue',ok,modB1,v15AiModOf(i));
+    if(ir1&&ir1.line) r.lines.push(ir1.line);
+    if(ir1&&ir1.event&&ir1.event.text) r.lines.push(ir1.event.text);
+  }
   v17s().suitCool[key]=S.day;
   v17Log('⚖️ 법적 소송 — '+(ok?'승소':'패소')+' ('+c.name+') · '+r.lines[0], ok?'good':'bad');
   save(true); render();
-  v17ResultSheet('⚖️ 법적 소송', r, num(S.cash)+cost);
+  v17ResultSheet('⚖️ 법적 소송', r, num(S.cash)+cost, i);
+  if(typeof v191QueueOffer==='function') v191QueueOffer();
 };
 ACT.v17Seize=function(el){
   var i=Number(el.getAttribute('data-i')), c=CORPS[i]; if(!c) return;
@@ -10816,6 +10998,7 @@ ACT.v17Seize=function(el){
   S.cash-=cost;
   var p=clamp(0.35+v17Fx().legalWin,0.10,0.88), ok=chance(p);
   var r={ok:ok, label:ok?'자산 가압류 성공':'가압류 기각', lines:[]};
+  var modB2=(typeof v15AiModOf==='function')?v15AiModOf(i):1;
   if(ok){
     var cash=Math.round(num(c.cap)*0.008);
     S.cash=num(S.cash)+cash;
@@ -10825,16 +11008,28 @@ ACT.v17Seize=function(el){
     S.spec.rep=clamp(num(S.spec.rep)-5,0,100);
     r.lines.push('법원 기각 — 비용 '+short(cost)+'원 손실, 인지도 -5');
   }
+  if(typeof v191OnMyAttack==='function'){
+    var ir2=v191OnMyAttack(i,'seize',ok,modB2,v15AiModOf(i));
+    if(ir2&&ir2.line) r.lines.push(ir2.line);
+    if(ir2&&ir2.event&&ir2.event.text) r.lines.push(ir2.event.text);
+  }
   v17s().suitCool[key]=S.day;
   v17Log('🔒 자산 가압류 — '+(ok?'성공':'기각')+' ('+c.name+')','good');
   save(true); render();
-  v17ResultSheet('🔒 자산 가압류', r, num(S.cash)+cost);
+  v17ResultSheet('🔒 자산 가압류', r, num(S.cash)+cost, i);
+  if(typeof v191QueueOffer==='function') v191QueueOffer();
 };
-function v17ResultSheet(title, r, before){
+function v17ResultSheet(title, r, before, idx){
   var h='<h3>'+title+' — '+(r.ok?'✅ 성공':'❌ 실패')+'</h3>';
   h+='<p class="lead">'+esc(r.label||'')+'</p>';
   h+='<div class="note '+(r.ok?'good':'bad')+'"><span class="ic">'+(r.ok?'✓':'✕')+'</span><div>'+esc((r.lines||[])[0]||'')+'</div></div>';
+  if(r.lines&&r.lines.length>1){
+    h+='<div class="payslip">';
+    r.lines.slice(1).forEach(function(x){ h+='<div class="ps-row"><span>'+esc(x)+'</span></div>'; });
+    h+='</div>';
+  }
   h+=row('현금 변화',signed(num(S.cash)-num(before))+'원',num(S.cash)>=num(before)?'pos':'neg');
+  if(typeof idx==='number'&&isFinite(idx)&&typeof v191ResultActions==='function') h+=v191ResultActions(idx);
   h+='<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>';
   openSheet(h);
 }
@@ -13300,6 +13495,7 @@ function corpDividendRaw(k){
   var ti=corpTierIdx(i);
   var rate=CORP_TIERS[ti].rate;
   if(ti>=3&&typeof corpPolDef==='function') rate*=num(corpPolDef(corpMgmtOf(k).pol).divMul,1);
+  if(typeof v191AllianceDivMul==='function') rate*=num(v191AllianceDivMul(i),1);
   return num(cur.amt)*rate;
 }
 function corpInvestMul(){ return (typeof v17InvestMul==='function')?num(v17InvestMul(),1):1; }
@@ -13457,6 +13653,7 @@ function openCorpInvestSheet(i){
   var amt=corpStakeAmt(i), cap=corpCapOf(i), pct=corpStakePct(i), ti=corpTierIdx(i), t=CORP_TIERS[ti];
   var div=corpDividendOf(String(i));
   var h='<h3>🏢 '+esc(c.name)+' 지분</h3><p class="lead">'+esc(c.sector)+' · 대표 '+esc(c.owner)+' · 기업가치 '+short(cap)+'</p>';
+  if(typeof v191CorpSheetBlock==='function') h+=v191CorpSheetBlock(i);
   if(ti>=3) h+='<button class="btn gold full" data-act="corpManageSheet" data-i="'+i+'" style="margin-bottom:8px">👑 내 계열사 관리 (배당 정책·경영 전략)</button>';
   h+='<div class="stats">'+
     '<div class="stat"><div class="k">내 지분 평가액</div><div class="v" style="font-size:12px">'+(amt>0?short(amt)+'<small>원</small>':'0원')+'</div></div>'+
@@ -13531,8 +13728,8 @@ function corpInvestRow(i, att){
     else if(ti===1) badge=' <span class="tag em">🎖️ 사외이사</span>';
     else badge=' <span class="tag">지분 '+pct.toFixed(2)+'%</span>';
   }
-  return '<div class="item compact'+(amt>0?' on':'')+'"><div class="body"><div class="t">'+esc(c.name)+' <span class="tag">'+esc(c.sector)+'</span>'+badge+'</div>'+
-    '<div class="d">기업가치 '+short(corpCapOf(i))+(amt>0?' · 내 지분 '+short(amt)+' ('+pct.toFixed(2)+'%)':'')+'</div></div>'+
+  return '<div class="item compact'+(amt>0?' on':'')+'"><div class="body"><div class="t">'+esc(c.name)+' <span class="tag">'+esc(c.sector)+'</span>'+badge+(typeof v191RowBadge==='function'?v191RowBadge(i):'')+'</div>'+
+    '<div class="d">기업가치 '+short(corpCapOf(i))+(amt>0?' · 내 지분 '+short(amt)+' ('+pct.toFixed(2)+'%)':'')+(typeof v191RowSub==='function'?v191RowSub(i):'')+'</div></div>'+
     '<div class="r"><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">'+
     '<button class="btn xs" data-act="corpInvestSheet" data-i="'+i+'">'+(amt>0?'관리':'투자')+'</button>'+
     (att?'<button class="btn xs gold" data-act="v19CorpAttack" data-i="'+i+'">⚔️ 공작</button>':'')+
@@ -13594,6 +13791,7 @@ function rankPage(){
   var above=entries[myIdx-1];
   if(myIdx>0 && above) h+='<div class="note" style="margin-bottom:8px"><span class="ic">↑</span><div>한 단계 위는 <b>'+esc(above.name)+'</b> ('+short(above.value)+') — 재계 가치를 '+(above.value-my.value>0?short(above.value-my.value):'0')+'원 더 키우면 따라잡습니다.</div></div>';
   h+=v15FlashStrip();
+  if(typeof v191AlertBar==='function') h+=v191AlertBar();
   h+=(typeof v19RankListHtml==='function')?v19RankListHtml(entries,myIdx):'';
   var friends=0; entries.forEach(function(e){ if(e.kind==='friend') friends++; });
   h+='<div class="mini" style="margin-top:8px">'+(friends?('멀티 친구 '+friends+'명이 같은 재계 순위에 실시간으로 함께 등재됩니다. '):'')+'AI 경쟁 기업도 매달 기업가치가 오르내리며 먼저 공작을 걸어옵니다.</div>';
@@ -13908,7 +14106,7 @@ function v19KidStageName(st){
   return {baby:'유아',elem:'초등',mid:'중등',high:'고등',adult:'성인'}[st]||'유아';
 }
 function v19KidExtraCost(k){
-  if(!k||k.custody==='spouse') return 0;
+  if(!k) return 0;
   if(num(k.age,0)>=24) return 0;
   var tr=v19KidTrack(k.track);
   var c=num(tr.cost,0);
@@ -14196,7 +14394,7 @@ function v19KidFromEl(el){
 }
 function v19KidGuard(k){
   if(!k) return false;
-  if(k.custody==='spouse'){ toast('양육권이 배우자에게 있어 함께 지낼 수 없습니다','bad'); return false; }
+  if(k.custody==='spouse'){ toast('양육권이 전 배우자에게 있어 함께 지낼 수 없습니다 — 🏠 양육권 가져오기로 데려올 수 있습니다','bad'); return false; }
   return true;
 }
 ACT.v19KidTrack=function(el){
@@ -14211,6 +14409,24 @@ ACT.v19KidTrack=function(el){
   news((k.name||'자녀')+' 교육 코스 — '+tr.icon+' '+tr.name+' ('+tr.perk+')','good');
   toast((k.name||'자녀')+' — '+tr.icon+' '+tr.name+' 등록!','good');
   save(true); render();
+};
+/* v1.9.1 — 비양육 자녀 양육권 가져오기(공동 양육): 현재 기혼이면 가족 합류(무료), 아니면 합의·절차비 500만 */
+ACT.v19KidCustody=function(el){
+  var o=v19KidFromEl(el); if(!o) return;
+  var k=o.k;
+  if(k.custody!=='spouse') return toast('이미 함께 살고 있습니다','info');
+  var married=!!(S.family.married&&S.family.spouse);
+  var cost=married?0:5000000;
+  if(cost>0&&num(S.cash)<cost) return toast('양육권 합의·절차비 '+short(cost)+'원 부족','bad');
+  if(cost>0) S.cash-=cost;
+  k.custody='self'; k.lastInteract=S.day;
+  var why=married?('현재 배우자 '+(S.family.spouse.name||'')+' 님과 가족으로 합류 — 비용 없음'):('이혼 합의·절차비 '+short(cost)+'원 지급');
+  v19KidLog(k,'🏠 양육권 가져오기(공동 양육) — '+why,'good');
+  news('🏠 '+(k.name||'자녀')+' 양육권 회복 — 이제 교육 커리큘럼·상호작용·2세 승계가 가능합니다','good');
+  toast((k.name||'자녀')+' — 양육권 회복! 가족이 되었습니다','good');
+  save(true); render();
+  v19ResSheet('🏠 양육권 가져오기 — '+(k.name||'자녀'), '이제 함께 살며 교육하고 키울 수 있습니다.',
+    [['비용',cost>0?('-'+short(cost)+'원'):'무료 (가족 합류)'],['양육권','전 배우자 → 나 (공동 양육)'],['가능해진 것','교육 커리큘럼 · 자녀 상호작용 · 2세 승계']],'good');
 };
 ACT.v19KidPlay=function(el){
   var o=v19KidFromEl(el); if(!o||!v19KidGuard(o.k)) return;
@@ -15047,32 +15263,43 @@ function v19KidsCard(){
       h+='<button class="btn gold full" data-act="v19KidEventSheet" style="margin:6px 0 8px">📣 이벤트 선택하기</button>';
     }
   }
+  /* v1.9.1 — 기본 열림: 함께 사는(양육 중인) 첫 번째 자녀. 전원 비양육이면 첫 자녀 */
+  var firstOpen=-1;
+  for(var fi=0;fi<kids.length;fi++){ if(kids[fi].custody!=='spouse'){ firstOpen=fi; break; } }
+  if(firstOpen<0) firstOpen=0;
   kids.forEach(function(k,i){
     v19EnsureKid(k);
     var tr=v19KidTrack(k.track), oc=v19KidOutcome(k), away=k.custody==='spouse';
     var sumTxt='만 '+kidAgeDisp(k)+'세 · '+tr.icon+' '+tr.name+(k.track==='ivy'&&num(k.abroad,0)>0?' · '+V19_IVY_STAGES[clamp(Math.round(k.abroad),0,3)]:'');
-    h+='<details class="acc"'+(i===0?' open':'')+'><summary><span class="acc-t">'+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||('자녀 '+(i+1)))+'</span><span class="sub">'+sumTxt+'</span></summary><div class="acc-b">';
+    h+='<details class="acc"'+(i===firstOpen?' open':'')+'><summary><span class="acc-t">'+(k.sex==='f'?'👧':'👦')+' '+esc(k.name||('자녀 '+(i+1)))+'</span><span class="sub">'+sumTxt+'</span></summary><div class="acc-b">';
     if(away){
-      h+='<div class="mini">양육권이 배우자에게 있어 함께 살지 않습니다. 양육비가 매달 나갑니다.</div>';
+      var marriedNow=!!(S.family.married&&S.family.spouse);
+      var awayNote=marriedNow?'이전 혼인(이혼)으로 따로 사는 자녀입니다. 양육비가 매달 나갑니다.':'이혼으로 양육권이 전 배우자에게 있어 함께 살지 않습니다. 양육비가 매달 나갑니다.';
+      h+='<div class="mini">'+awayNote+'</div>';
+      h+='<div class="btn-row" style="margin:6px 0 4px"><button class="btn sm gold" data-act="v19KidCustody" data-i="'+i+'">🏠 양육권 가져오기 (공동 양육)</button></div>';
+      h+='<div class="mini" style="margin-bottom:6px">'+(marriedNow?'현재 배우자와 가족으로 합류 — 비용 없음':'이혼 합의·절차비 500만 원')+' · 양육권을 가져오면 상호작용·2세 승계도 모두 이용할 수 있습니다.</div>';
+      h+='<div class="note" style="margin:6px 0 8px"><span class="ic">🎓</span><div><b>교육비 지원 · 커리큘럼 선택</b> — 함께 살지 않아도 비양육 자녀로 유학·영재·후계자 코스를 지원할 수 있습니다. 매달 교육비가 나가고 커리큘럼이 반영됩니다.</div></div>';
     } else {
       h+='<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px">';
       V19_KID_STATS.forEach(function(st){
         h+='<div class="stat"><div class="k">'+st.icon+' '+st.name+'</div><div class="v">'+Math.round(num(k.stats[st.id]))+'</div></div>';
       });
       h+='</div>';
-      h+='<div class="mini" style="margin-bottom:4px">🎓 교육 코스 <b>1탭 변경·등록</b> · 월 추가비용 '+short(v19KidExtraCost(k))+'원'+(k.track==='ivy'?' · '+V19_IVY_STAGES[clamp(Math.round(k.abroad),0,3)]:'')+'</div>';
-      h+='<div class="btn-row" style="margin-bottom:6px">';
-      V19_KID_TRACKS.forEach(function(t){
-        var on=k.track===t.id;
-        h+='<button class="btn xs '+(on?'pri':'')+'" data-act="v19KidTrack" data-i="'+i+'" data-id="'+t.id+'">'+t.icon+' '+esc(t.name)+'</button>';
-      });
-      h+='</div>';
-      h+='<div class="mini" style="margin-bottom:8px">'+tr.icon+' '+esc(tr.name)+' — '+esc(tr.desc)+'<br><b>'+esc(tr.perk)+'</b></div>';
-      h+='<div class="mini" style="margin-bottom:3px">🎓 승계 예상 결과'+(oc.active?'':' <span class="tag red">교육 미시작</span>')+'</div>';
-      h+=row('예상 학벌',esc(oc.univ));
-      h+=row('어학·경영·인맥','Lv.'+oc.lang+' · 인맥 +'+oc.network+' · 경영 '+oc.biz);
-      h+=row('특수 칭호',oc.title?esc(oc.title):'없음');
-      h+=row('초기 스펙','인지도 +'+oc.rep+' · 창업자금 '+short(oc.startCash)+(oc.bizPct>0?' · 사업 +'+Math.round(oc.bizPct*100)+'%':''));
+    }
+    h+='<div class="mini" style="margin-bottom:4px">🎓 교육 코스 <b>1탭 변경·등록</b> · 월 추가비용 '+short(v19KidExtraCost(k))+'원'+(k.track==='ivy'?' · '+V19_IVY_STAGES[clamp(Math.round(k.abroad),0,3)]:'')+'</div>';
+    h+='<div class="btn-row" style="margin-bottom:6px">';
+    V19_KID_TRACKS.forEach(function(t){
+      var on=k.track===t.id;
+      h+='<button class="btn xs '+(on?'pri':'')+'" data-act="v19KidTrack" data-i="'+i+'" data-id="'+t.id+'">'+t.icon+' '+esc(t.name)+(on?' ✓':'')+'</button>';
+    });
+    h+='</div>';
+    h+='<div class="mini" style="margin-bottom:8px">'+tr.icon+' '+esc(tr.name)+' — '+esc(tr.desc)+'<br><b>'+esc(tr.perk)+'</b></div>';
+    h+='<div class="mini" style="margin-bottom:3px">🎓 승계 예상 결과'+(oc.active?'':' <span class="tag red">교육 미시작</span>')+'</div>';
+    h+=row('예상 학벌',esc(oc.univ));
+    h+=row('어학·경영·인맥','Lv.'+oc.lang+' · 인맥 +'+oc.network+' · 경영 '+oc.biz);
+    h+=row('특수 칭호',oc.title?esc(oc.title):'없음');
+    h+=row('초기 스펙','인지도 +'+oc.rep+' · 창업자금 '+short(oc.startCash)+(oc.bizPct>0?' · 사업 +'+Math.round(oc.bizPct*100)+'%':''));
+    if(!away){
       h+='<div class="inv-h">👶 자녀와 상호작용 <span>여가 AP</span></div>';
       h+='<div class="btn-row" style="margin-bottom:6px">'+
          '<button class="btn sm pri" data-act="v19KidPlay" data-i="'+i+'">🎠 같이 놀아 주기</button>'+
@@ -15081,10 +15308,10 @@ function v19KidsCard(){
          '<button class="btn sm" data-act="v19KidPocket" data-i="'+i+'">💵 용돈 주기</button>'+
          '<button class="btn sm" data-act="v19KidParentMeet" data-i="'+i+'">🏫 학부모 상담</button>'+
          '</div>';
-      if(k.events.length){
-        h+='<div class="mini" style="margin-top:6px"><b>진행 기록</b></div>';
-        k.events.slice(0,4).forEach(function(ev){ h+='<div class="mini">· '+esc(ev.txt)+'</div>'; });
-      }
+    }
+    if(k.events.length){
+      h+='<div class="mini" style="margin-top:6px"><b>진행 기록</b></div>';
+      k.events.slice(0,4).forEach(function(ev){ h+='<div class="mini">· '+esc(ev.txt)+'</div>'; });
     }
     h+='</div></details>';
   });
@@ -15301,6 +15528,7 @@ function v19NowCount(){
   if(S.famBiz&&S.famBiz.issue) n++;
   if(typeof hrPromoPendingCount==='function'&&hrPromoPendingCount()>0) n++;
   if(typeof v19AttackedCorpIdxs==='function') n+=v19AttackedCorpIdxs().length;
+  if(typeof v191OfferCount==='function') n+=v191OfferCount();
   if(typeof corpStakeAmt==='function'){ for(var i=0;i<CORPS.length;i++) if(corpStakeAmt(i)>0) n++; }
   (S.biz||[]).forEach(function(b){ if(!b.sold) n++; });
   if(S.famBiz) n++;
@@ -15332,6 +15560,8 @@ ACT.v19NowSheet=function(){
   var h='<h3>📌 진행 중 <span class="tag gold">'+v19NowCount()+'</span></h3>';
   h+='<p class="lead">지금 이어서 하던 것들을 한 화면에서 바로 엽니다.</p>';
   var any=false;
+  /* 0) v1.9.1 — 대기 중인 협상·복수 제안 */
+  if(typeof v191NowBlock==='function'){ var nb=v191NowBlock(); if(nb){ any=true; h+=nb; } }
   /* 1) 학업·유학·자녀 교육 */
   var edu='';
   if(S.flags&&S.flags.certTrain){
@@ -15431,6 +15661,682 @@ function v19RankListHtml(entries, myIdx){
     h+='</div></details>';
   }
   return h;
+}
+
+/* =========================================================================
+   v1.9.1 REAL — ⚔️ 기업별 적대도 · 😱 공포도 · 🔥 복수(집중 보복)
+                 · 🤝 협상(화해금·할인 지분·제휴·기밀·백기 투항)
+   ========================================================================= */
+
+/* ---------------- 상태 보정 ---------------- */
+function v191StateFix(o){
+  o=(o&&typeof o==='object')?o:{};
+  if(!o.rec||typeof o.rec!=='object'||typeof o.rec.length==='number') o.rec={};
+  for(var k in o.rec){
+    var r=o.rec[k];
+    if(!r||typeof r!=='object'){ delete o.rec[k]; continue; }
+    r.hostility=clamp(Math.round(num(r.hostility,0)),0,100);
+    r.fear=clamp(Math.round(num(r.fear,0)),0,100);
+    r.hitsByMe=Math.max(0,Math.round(num(r.hitsByMe,0)));
+    r.truceUntil=Math.max(0,num(r.truceUntil,0));
+    r.allianceUntil=Math.max(0,num(r.allianceUntil,0));
+    r.lastActionAt=num(r.lastActionAt,-99);
+    r.events=Math.max(0,Math.round(num(r.events,0)));
+    r.lastEventHit=Math.max(0,Math.round(num(r.lastEventHit,0)));
+    r.retaliations=Math.max(0,Math.round(num(r.retaliations,0)));
+    r.negotiations=Math.max(0,Math.round(num(r.negotiations,0)));
+    r.collapses=Math.max(0,Math.round(num(r.collapses,0)));
+    r.rejected=Math.max(0,Math.round(num(r.rejected,0)));
+  }
+  if(!o.offers||typeof o.offers.length!=='number') o.offers=[];
+  var off=[];
+  o.offers.forEach(function(x){
+    if(!x||!x.id||x.idx===undefined||x.idx===null) return;
+    var ix=Number(x.idx); if(!isFinite(ix)) return;
+    if(x.kind!=='negotiation'&&x.kind!=='revenge') return;
+    var opts=[];
+    var okOpts={cash:1,stake:1,alliance:1,intel:1,surrender:1,reject:1};
+    if(x.opts&&typeof x.opts.length==='number') x.opts.forEach(function(v){ if(typeof v==='string'&&okOpts[v]&&opts.indexOf(v)<0) opts.push(v); });
+    off.push({id:String(x.id), idx:ix, kind:x.kind, day:num(x.day,0), tier:x.tier||'calm', opts:opts,
+      type:x.type||'', mult:num(x.mult,1), war:!!x.war, quote:String(x.quote||''), fear:clamp(Math.round(num(x.fear,0)),0,100)});
+  });
+  o.offers=off.slice(0,12);
+  if(o.intel&&typeof o.intel==='object'){
+    o.intel={from:num(o.intel.from,-1), until:num(o.intel.until,0), prob:num(o.intel.prob,0.15), eff:num(o.intel.eff,1.35), day:num(o.intel.day,0)};
+    if(num(o.intel.until,0)<=0) o.intel=null;
+  } else o.intel=null;
+  if(!o.log||typeof o.log.length!=='number') o.log=[];
+  else o.log=o.log.slice(0,20);
+  return o;
+}
+function v191s(){ if(!S.v191) S.v191=v191StateFix(null); return S.v191; }
+function v191Rec(idx){
+  var o=v191s(), k=String(idx);
+  if(!o.rec[k]) o.rec[k]={hostility:0,fear:0,hitsByMe:0,truceUntil:0,allianceUntil:0,lastActionAt:-99,
+    events:0,lastEventHit:0,retaliations:0,negotiations:0,collapses:0,rejected:0};
+  return o.rec[k];
+}
+function v191Peek(idx){
+  var o=S&&S.v191; if(!o||!o.rec) return null;
+  return o.rec[String(idx)]||null;
+}
+function v191ActiveTruce(idx){ var r=v191Peek(idx); return !!(r&&num(r.truceUntil,0)>S.day); }
+function v191ActiveAlliance(idx){ var r=v191Peek(idx); return !!(r&&num(r.allianceUntil,0)>S.day); }
+function v191IntelActive(){ var o=S&&S.v191&&S.v191.intel; return !!(o&&num(o.until,0)>S.day); }
+function v191AllianceDivMul(idx){ return v191ActiveAlliance(idx)?1.5:1; }
+function v191AttackProbBonus(idx){
+  if(!v191IntelActive()) return 0;
+  var o=v191s().intel; if(o&&Number(o.from)===Number(idx)) return 0;
+  return num(o.prob,0.15);
+}
+function v191AttackMult(idx){
+  if(!v191IntelActive()) return 1;
+  var o=v191s().intel; if(o&&Number(o.from)===Number(idx)) return 1;
+  return num(o.eff,1.35);
+}
+
+/* ---------------- 단계 · 확률 ---------------- */
+function v191HostStage(v){
+  v=clamp(Math.round(num(v,0)),0,100);
+  for(var i=0;i<V191_HOST_STAGES.length;i++) if(v>=V191_HOST_STAGES[i].min) return V191_HOST_STAGES[i];
+  return V191_HOST_STAGES[V191_HOST_STAGES.length-1];
+}
+function v191FearStage(v){
+  v=clamp(Math.round(num(v,0)),0,100);
+  for(var i=0;i<V191_FEAR_STAGES.length;i++) if(v>=V191_FEAR_STAGES[i].min) return V191_FEAR_STAGES[i];
+  return V191_FEAR_STAGES[V191_FEAR_STAGES.length-1];
+}
+function v191Dominance(idx){
+  var cap=corpCapOf(idx); if(!(cap>0)) return 0;
+  return Math.max(0,num(netWorth(),0))/cap;
+}
+function v191FearGainDom(idx){
+  var dom=v191Dominance(idx);
+  if(dom>=1.0) return 12;
+  if(dom>=0.4) return 8;
+  if(dom>=0.15) return 4;
+  return 0;
+}
+function v191PendingOffer(idx){
+  var o=S&&S.v191; if(!o||!o.offers.length) return null;
+  for(var i=0;i<o.offers.length;i++) if(Number(o.offers[i].idx)===Number(idx)) return o.offers[i];
+  return null;
+}
+function v191OfferById(id){
+  var o=S&&S.v191; if(!o||!o.offers.length) return null;
+  for(var i=0;i<o.offers.length;i++) if(o.offers[i].id===id) return o.offers[i];
+  return null;
+}
+function v191OfferCount(){ return (S&&S.v191&&S.v191.offers)?S.v191.offers.length:0; }
+
+/* ---------------- 배지 · 상태 문구 ---------------- */
+function v191HostBadge(idx){
+  var r=v191Peek(idx); if(!r||r.hostility<25) return '';
+  var st=v191HostStage(r.hostility);
+  return '<span class="tag '+(st.tone==='red'?'red':(st.tone==='gold'?'gold':''))+'">'+st.icon+' '+st.name+' '+r.hostility+'</span>';
+}
+function v191FearBadge(idx){
+  var r=v191Peek(idx); if(!r||r.fear<25) return '';
+  var st=v191FearStage(r.fear);
+  return '<span class="tag '+(st.tone==='red'?'red':(st.tone==='gold'?'gold':''))+'">'+st.icon+' 공포 '+r.fear+'</span>';
+}
+function v191RowBadge(idx){
+  var h='';
+  if(v191ActiveAlliance(idx)) h+=' <span class="tag gold">👑 제휴</span>';
+  else if(v191ActiveTruce(idx)) h+=' <span class="tag em">🤝 휴전 중</span>';
+  h+=v191HostBadge(idx);
+  h+=v191FearBadge(idx);
+  return h;
+}
+function v191RowSub(idx){
+  var r=v191Peek(idx); if(!r) return '';
+  var bits=[];
+  if(r.hitsByMe>0) bits.push('내 공작 '+r.hitsByMe+'회');
+  if(r.hostility>=25) bits.push(v191HostStage(r.hostility).icon+' '+v191HostStage(r.hostility).name);
+  if(r.fear>=25) bits.push(v191FearStage(r.fear).icon+' '+v191FearStage(r.fear).name);
+  if(v191ActiveTruce(idx)) bits.push('휴전 D-'+Math.max(0,Math.round(r.truceUntil-S.day)));
+  if(v191ActiveAlliance(idx)) bits.push('제휴 D-'+Math.max(0,Math.round(r.allianceUntil-S.day)));
+  if(!bits.length) return '';
+  return ' · '+bits.join(' · ');
+}
+function v191StatusLine(idx){
+  var r=v191Rec(idx), hs=v191HostStage(r.hostility), fs=v191FearStage(r.fear);
+  return '📊 '+CORPS[idx].name+' — 🔥 적대 '+r.hostility+' ('+hs.icon+' '+hs.name+') · 😱 공포 '+r.fear+' ('+fs.icon+' '+fs.name+') · 내 공작 '+r.hitsByMe+'회';
+}
+
+/* ---------------- 내 공작 → 적대도·공포도 상승 & 반응 판정 ---------------- */
+function v191OnMyAttack(idx, action, ok, modBefore, modAfter){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return null;
+  var o=v191s(), rec=v191Rec(idx);
+  var key=String(action||'').replace('attack:','');
+  if(key.indexOf('agm')===0) key='agm';
+  var g=V191_ATK_GAIN[key]||{h:10,f:8};
+  var hadTruce=v191ActiveTruce(idx), hadAlliance=v191ActiveAlliance(idx);
+  rec.hitsByMe=rec.hitsByMe+1;
+  rec.lastActionAt=S.day;
+  var hGain=g.h+(ok?4:2)+Math.min(8,rec.hitsByMe);
+  var fGain=g.f+Math.min(8,rec.hitsByMe*2)+v191FearGainDom(idx);
+  var drop=Math.max(0,num(modBefore,1)-num(modAfter,1));
+  fGain+=Math.round(drop*100*3);
+  if(!ok) fGain=Math.round(fGain*0.5);
+  var extraLogs=[];
+  if(hadTruce){
+    rec.truceUntil=0; hGain+=20;
+    S.spec.rep=clamp(num(S.spec.rep)-2,0,100);
+    extraLogs.push('⚡ '+c.name+'과의 휴전을 깨고 공작을 강행했습니다 — 적대도 급상승 (+20) · 인지도 -2');
+  }
+  if(hadAlliance){
+    rec.allianceUntil=0; rec.truceUntil=0; hGain+=25; fGain=Math.round(fGain*0.5);
+    S.spec.rep=clamp(num(S.spec.rep)-4,0,100);
+    extraLogs.push('⚡ '+c.name+'와의 제휴를 파기하고 공작을 강행했습니다 — 적대도 급상승 (+25) · 인지도 -4');
+  }
+  rec.hostility=clamp(rec.hostility+hGain,0,100);
+  rec.fear=clamp(rec.fear+fGain,0,100);
+  var v=v15s(); v.hostile=v.hostile||{}; v.hostile[String(idx)]=S.day+90;
+  extraLogs.forEach(function(t){ v15Log(t,'warn','⚡'); });
+  var line=v191StatusLine(idx);
+  var ev=v191RollEvent(idx);
+  return {line:line, event:ev, extra:extraLogs};
+}
+function v191NegTier(idx){
+  var rec=v191Rec(idx), f=rec.fear;
+  if(f>=85||v191Dominance(idx)>=1.0) return 'surrender';
+  if(f>=80) return 'panic';
+  if(f>=60) return 'awe';
+  return 'calm';
+}
+function v191RollEvent(idx){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return null;
+  var o=v191s(), rec=v191Rec(idx);
+  if(o.offers.length>=8) return null;
+  if(v191PendingOffer(idx)) return null;
+  if(rec.hitsByMe<2) return null;
+  var since=rec.hitsByMe-num(rec.lastEventHit,0);
+  if(rec.events>0&&since<2) return null;
+  var f=rec.fear, h=rec.hostility;
+  var forced=(rec.events===0&&rec.hitsByMe>=3);
+  var negP=0.16+f/250;
+  if(f>=60) negP+=0.12;
+  if(f>=80) negP+=0.12;
+  if(f>=95) negP+=0.10;
+  if(rec.hitsByMe>=3) negP+=0.05;
+  var revP=0.24+h/260;
+  if(f>=55) revP=Math.max(0.05,revP-0.15);
+  if(rec.hitsByMe>=3) revP+=0.05;
+  var r=Math.random();
+  var ev=null;
+  if(forced){
+    if(f>=80) ev='negotiation';
+    else if(f>=55) ev=(r<0.55?'negotiation':'collapse');
+    else ev=(r<0.5?'negotiation':'revenge');
+  } else {
+    if(r<negP) ev='negotiation';
+    else if(r<negP+revP){
+      if(f>=55){
+        var cp=clamp(0.5+(f-55)/100,0.5,0.95);
+        ev=(Math.random()<cp)?'collapse':'revenge';
+      } else ev='revenge';
+    }
+  }
+  if(!ev) return null;
+  if(ev==='collapse') return v191DoCollapse(idx);
+  var offer=null;
+  if(ev==='negotiation') offer=v191CreateNegotiation(idx);
+  else offer=v191CreateRevenge(idx);
+  if(!offer) return null;
+  rec.events=rec.events+1;
+  rec.lastEventHit=rec.hitsByMe;
+  if(ev==='negotiation'){
+    rec.negotiations=rec.negotiations+1;
+    var txt='🤝 '+c.name+' 협상 제안 — '+offer.quote;
+    v15Log(txt,'info','🤝');
+    return {kind:'negotiation', id:offer.id, text:'🤝 '+c.name+'이(가) 협상을 제안합니다 — 결과 창의 버튼·홈 알림·📌 진행 중에서 처리하세요'};
+  }
+  rec.retaliations=rec.retaliations+1;
+  var rd=v191RevengeDef(offer.type);
+  var txt2='🔥 복수 — '+c.name+'이(가) '+rd.icon+' '+rd.name+(offer.war?' (전면전)':'')+'을(를) 준비합니다 — 대응을 선택하세요';
+  v15Log(txt2,'bad','🔥');
+  return {kind:'revenge', id:offer.id, text:'🔥 '+c.name+'이(가) '+rd.name+(offer.war?' (전면전)':'')+' 복수를 준비합니다 — 결과 창의 버튼·홈 알림·📌 진행 중에서 대응하세요'};
+}
+function v191CreateNegotiation(idx){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return null;
+  var o=v191s(), rec=v191Rec(idx), tier=v191NegTier(idx);
+  var pool=V191_QUOTES[tier]||V191_QUOTES.calm;
+  var quote=String(pick(pool)).replace('{N}',c.name);
+  var opts=(tier==='surrender')?['surrender','cash','stake','intel','reject']
+    :((tier==='panic'||tier==='awe')?['cash','stake','intel','reject']:['cash','stake','alliance','reject']);
+  var offer={id:uid('v191n'), idx:idx, kind:'negotiation', day:S.day, tier:tier, opts:opts,
+    type:'', mult:1, war:false, quote:quote, fear:rec.fear};
+  o.offers.push(offer);
+  return offer;
+}
+function v191CreateRevenge(idx, typeOverride, multOverride){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return null;
+  var o=v191s(), rec=v191Rec(idx);
+  var type=typeOverride||V191_REVENGE_TYPES[Math.floor(Math.random()*V191_REVENGE_TYPES.length)].id;
+  var rd=v191RevengeDef(type);
+  var war=rec.hostility>=80;
+  var mult=multOverride!=null?num(multOverride,1):(war?1.6:1.0);
+  var quote=c.name+(war?'이(가) 전면전을 선언했습니다 — “더 이상 물러서지 않습니다. 각오하십시오.”':'이(가) '+rd.name+'에 나섭니다 — “우리도 만만치 않습니다.”');
+  var offer={id:uid('v191r'), idx:idx, kind:'revenge', day:S.day, tier:'', opts:[],
+    type:rd.id, mult:mult, war:war, quote:quote, fear:rec.fear};
+  o.offers.push(offer);
+  return offer;
+}
+function v191DoCollapse(idx){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return null;
+  var rec=v191Rec(idx);
+  rec.collapses=rec.collapses+1; rec.events=rec.events+1; rec.lastEventHit=rec.hitsByMe;
+  rec.hostility=clamp(rec.hostility-10,0,100);
+  rec.fear=clamp(rec.fear+5,0,100);
+  rec.lastActionAt=S.day;
+  var line=String(pick(V191_COLLAPSE_LINES)).replace('{N}',c.name);
+  var txt='🏳️ '+line+' (공포 '+rec.fear+' '+v191FearStage(rec.fear).icon+')';
+  v15Log(txt,'good','🏳️');
+  return {kind:'collapse', text:txt};
+}
+function v191OnCrushedRevenge(idx, response){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return null;
+  var rec=v191Rec(idx);
+  rec.hostility=clamp(rec.hostility+4,0,100);
+  rec.fear=clamp(rec.fear+(response==='counter'?18:10),0,100);
+  rec.lastActionAt=S.day;
+  var fs=v191FearStage(rec.fear);
+  return {line:'😱 '+c.name+' — 반격에 기업가치가 흔들리자 공포도 '+rec.fear+' ('+fs.icon+' '+fs.name+')'};
+}
+
+/* ---------------- 협상 조건 계산 ---------------- */
+function v191NegTerms(idx, oid){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return null;
+  var rec=v191Rec(idx), tier=v191NegTier(idx), cap=corpCapOf(idx);
+  var amt=corpStakeAmt(idx), pct=corpStakePct(idx);
+  if(oid==='cash'){
+    var mult=(tier==='calm')?1:(tier==='awe'?1.8:(tier==='panic'?2.5:3.2));
+    var base=Math.max(5000000, Math.round(cap*0.0015/1000000)*1000000);
+    var amount=Math.round(base*mult/1000000)*1000000;
+    var days=(tier==='calm')?120:(tier==='awe'?160:(tier==='panic'?200:240));
+    return {id:'cash', icon:'💰', amount:amount, days:days, mult:mult,
+      label:'화해금 '+short(amount)+'원 + 휴전 '+days+'일'+(mult>1?' (공포 할증 ×'+mult+')':''),
+      desc:'상대가 화해금 '+short(amount)+'원을 지급하고 '+days+'일간 서로 공작을 하지 않기로 합니다. 적대도 -45.'};
+  }
+  if(oid==='stake'){
+    var block=(tier==='calm')?3:(tier==='awe'?5:10);
+    var disc=(tier==='calm')?0.20:(tier==='awe'?0.35:(tier==='panic'?0.50:0.60));
+    var targetPct=Math.min(100,pct+block);
+    var needAmt=Math.max(0,Math.ceil(targetPct/100*cap-amt));
+    if(needAmt<=0){ block=1; targetPct=Math.min(100,pct+block); needAmt=Math.max(0,Math.ceil(targetPct/100*cap-amt)); }
+    var price=Math.round(needAmt*(1-disc));
+    return {id:'stake', icon:'📉', block:block, disc:disc, needAmt:needAmt, price:price,
+      label:'지분 '+block+'% 할인 양도 ('+Math.round(disc*100)+'% 할인 · '+short(price)+'원)',
+      desc:'시가 '+short(needAmt)+'원어치 지분 '+block+'%를 '+short(price)+'원에 넘깁니다. 매수 후 지분율 '+Math.min(100,pct+block).toFixed(1)+'% · 90일 휴전.'};
+  }
+  if(oid==='alliance'){
+    return {id:'alliance', icon:'🤝', days:240, label:'전략적 제휴 (240일)',
+      desc:'공동 시장 진출 — 내 사업체 매출 +8%(240일) · '+c.name+' 배당 1.5배(240일) · 우호 관계 전환.'};
+  }
+  if(oid==='intel'){
+    return {id:'intel', icon:'🕵️', days:120, label:'경쟁사 약점·내부 기밀 (120일)',
+      desc:'다른 경쟁 기업들의 약점을 넘겨받아 120일간 모든 공작 성공률 +15%p · 공작 효과 +35%. 60일 휴전.'};
+  }
+  if(oid==='surrender'){
+    var need2=Math.max(0, Math.ceil(0.51*cap-amt));
+    var price2=Math.round(need2*0.5);
+    return {id:'surrender', icon:'🏳️', needAmt:need2, price:price2,
+      label:'백기 투항 — 자진 계열사 편입 ('+(need2>0?('지분 51% · 50% 할인 '+short(price2)+'원'):'이미 51% 이상 보유')+')',
+      desc:'상대가 경영권(51%)을 시가의 50%에 넘기며 자진 편입합니다. 👑 내 계열사 편입 · 300일 휴전 · 적대도 0.'};
+  }
+  if(oid==='reject'){
+    return {id:'reject', icon:'⚔️', label:'거절하고 계속 압박', desc:'협상 결렬 — 적대도 +25 · 공포도 +8. 다른 수단으로 계속 압박합니다.'};
+  }
+  return null;
+}
+
+/* ---------------- 협상 수락·거절 처리 ---------------- */
+function v191NegAccept(offerId, opt){
+  var offer=v191OfferById(offerId);
+  if(!offer||offer.kind!=='negotiation') return {why:'협상 제안을 찾을 수 없습니다'};
+  if(offer.opts.indexOf(opt)<0) return {why:'선택할 수 없는 조건입니다'};
+  var idx=offer.idx, c=CORPS[idx]; if(!c) return {why:'기업을 찾을 수 없습니다'};
+  var rec=v191Rec(idx), t=v191NegTerms(idx, opt);
+  if(!t) return {why:'알 수 없는 조건입니다'};
+  var lines=[], title='', tone='info', lead='';
+  if(opt==='reject'){
+    rec.hostility=clamp(rec.hostility+25,0,100); rec.fear=clamp(rec.fear+8,0,100);
+    rec.rejected=Math.round(num(rec.rejected,0))+1; rec.lastActionAt=S.day;
+    lines.push('협상 결렬 — 적대도 +25 ('+rec.hostility+') · 공포도 +8 ('+rec.fear+')');
+    title='⚔️ 협상 결렬 — '+c.name+' 계속 압박'; tone='warn';
+    v15Log('⚔️ 협상 결렬 — '+c.name+' “두고 보자” · 적대도 '+rec.hostility+' · 공포 '+rec.fear,'warn','⚔️');
+  } else if(opt==='cash'){
+    S.cash=num(S.cash)+t.amount;
+    rec.truceUntil=Math.max(num(rec.truceUntil,0),S.day+t.days);
+    rec.hostility=clamp(rec.hostility-45,0,100); rec.fear=clamp(rec.fear-15,0,100); rec.lastActionAt=S.day;
+    lines.push('화해금 +'+short(t.amount)+'원 입금');
+    lines.push('휴전 '+t.days+'일 · 적대도 -45 ('+rec.hostility+') · 공포도 -15 ('+rec.fear+')');
+    title='💰 화해 성사 — '+c.name; tone='good';
+    v15Log('💰 '+c.name+' 화해금 '+short(t.amount)+'원 지급 · '+t.days+'일 휴전 (적대 '+rec.hostility+' · 공포 '+rec.fear+')','good','💰');
+  } else if(opt==='stake'){
+    if(num(S.cash)<t.price) return {why:'현금 부족 — '+short(t.price)+'원 필요', need:t.price};
+    S.cash=num(S.cash)-t.price;
+    S.corps=S.corps||{};
+    var cur=S.corps[String(idx)]||{amt:0,name:c.name};
+    cur.amt=num(cur.amt)+t.needAmt; cur.name=c.name; S.corps[String(idx)]=cur;
+    if(typeof corpTierSync==='function') corpTierSync(true);
+    rec.truceUntil=Math.max(num(rec.truceUntil,0),S.day+90);
+    rec.hostility=clamp(rec.hostility-30,0,100); rec.fear=clamp(rec.fear-10,0,100); rec.lastActionAt=S.day;
+    lines.push('지분 '+t.block+'% ('+short(t.needAmt)+'원어치)를 '+short(t.price)+'원에 인수 — 지분율 '+corpStakePct(idx).toFixed(1)+'%');
+    lines.push('90일 휴전 · 적대도 -30 ('+rec.hostility+') · 공포도 -10 ('+rec.fear+')');
+    title='📉 지분 할인 양도 — '+c.name; tone='good';
+    v15Log('📉 '+c.name+' 지분 '+t.block+'% 할인 양도 — '+short(t.price)+'원에 인수 (지분율 '+corpStakePct(idx).toFixed(1)+'%)','good','📉');
+  } else if(opt==='alliance'){
+    rec.allianceUntil=S.day+240; rec.truceUntil=Math.max(num(rec.truceUntil,0),S.day+240);
+    rec.hostility=5; rec.fear=clamp(rec.fear-15,0,100); rec.lastActionAt=S.day;
+    if(typeof v15BoostMyBiz==='function') v15BoostMyBiz(0.08,240);
+    lines.push('제휴 240일 체결 — 내 사업체 매출 +8% (240일) · '+c.name+' 배당 1.5배 · 우호 관계 전환');
+    lines.push('적대도 5 · 공포도 '+rec.fear);
+    title='🤝 전략적 제휴 — '+c.name; tone='good';
+    v15Log('🤝 '+c.name+'와 전략적 제휴 체결 — 240일 · 매출 +8% · 배당 1.5배 · 우호 관계 전환','good','🤝');
+  } else if(opt==='intel'){
+    v191s().intel={from:idx, until:S.day+120, prob:0.15, eff:1.35, day:S.day};
+    rec.truceUntil=Math.max(num(rec.truceUntil,0),S.day+60);
+    rec.hostility=clamp(rec.hostility-20,0,100); rec.fear=clamp(rec.fear-5,0,100); rec.lastActionAt=S.day;
+    lines.push('내부 기밀 입수 — 120일간 모든 공작 성공률 +15%p · 공작 효과 ×1.35');
+    lines.push('60일 휴전 · 적대도 -20 ('+rec.hostility+')');
+    title='🕵️ 경쟁사 약점·내부 기밀 — '+c.name; tone='good';
+    v15Log('🕵️ '+c.name+' 내부 기밀 입수 — 120일간 공작 성공률 +15%p · 공작 효과 ×1.35','good','🕵️');
+  } else if(opt==='surrender'){
+    if(t.needAmt>0&&num(S.cash)<t.price) return {why:'현금 부족 — '+short(t.price)+'원 필요', need:t.price};
+    if(t.needAmt>0){
+      S.cash=num(S.cash)-t.price;
+      S.corps=S.corps||{};
+      var cur2=S.corps[String(idx)]||{amt:0,name:c.name};
+      cur2.amt=num(cur2.amt)+t.needAmt; cur2.name=c.name; S.corps[String(idx)]=cur2;
+      if(typeof corpTierSync==='function') corpTierSync(true);
+    }
+    rec.truceUntil=Math.max(num(rec.truceUntil,0),S.day+300);
+    rec.allianceUntil=Math.max(num(rec.allianceUntil,0),S.day+300);
+    rec.hostility=0; rec.fear=clamp(rec.fear-20,0,100); rec.lastActionAt=S.day;
+    lines.push(t.needAmt>0?('지분 51% ('+short(t.needAmt)+'원어치)를 '+short(t.price)+'원에 인수 — 지분율 '+corpStakePct(idx).toFixed(1)+'%'):('이미 지분 '+corpStakePct(idx).toFixed(1)+'% 보유'));
+    lines.push('🏳️ 백기 투항 — 자진 계열사 편입 · 300일 휴전 · 적대도 0');
+    title='🏳️ 백기 투항 — '+c.name+' 자진 편입'; tone='good';
+    v15Log('🏳️ '+c.name+' 백기 투항 — 자진 계열사 편입! 지분율 '+corpStakePct(idx).toFixed(1)+'% · 300일 휴전','good','🏳️');
+  }
+  v191s().offers=v191s().offers.filter(function(x){ return x.id!==offer.id; });
+  save(true); render();
+  return {ok:true, title:title, lines:lines, tone:tone, quote:offer.quote, idx:idx, opt:opt,
+    lead:c.name+' · 적대 '+rec.hostility+' ('+v191HostStage(rec.hostility).icon+' '+v191HostStage(rec.hostility).name+') · 공포 '+rec.fear+' ('+v191FearStage(rec.fear).icon+' '+v191FearStage(rec.fear).name+')'};
+}
+ACT.v191NegAccept=function(el){
+  var r=v191NegAccept(el.getAttribute('data-oid'), el.getAttribute('data-opt'));
+  if(!r) return;
+  if(r.why) return toast(r.why,'bad');
+  var h='<h3>'+r.title+'</h3>';
+  h+='<p class="lead">'+esc(r.lead||'')+'</p>';
+  if(r.quote) h+='<div class="note"><span class="ic">💬</span><div>'+esc(r.quote)+'</div></div>';
+  h+='<div class="payslip">';
+  r.lines.forEach(function(x){ h+='<div class="ps-row"><span>'+esc(x)+'</span></div>'; });
+  h+='</div>';
+  h+='<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>';
+  openSheet(h);
+};
+
+/* ---------------- 복수(집중 보복) 대응 ---------------- */
+function v191RevengeProb(offer, r){
+  if(r==='settle'||r==='endure') return 1;
+  var rep=num(S.spec&&S.spec.rep), net=num(S.spec&&S.spec.network);
+  var intel=(v191IntelActive()&&Number(v191s().intel.from)!==Number(offer.idx))?0.05:0;
+  if(r==='hitback') return clamp(0.55+num(offer.fear,0)/500+rep/600+net/900+intel,0.30,0.92);
+  if(r==='defend'){
+    var q=0.58+rep/400+(typeof v15HasLawfirm==='function'&&v15HasLawfirm()?0.10:0)+intel;
+    if(typeof v17Fx==='function') q+=num(v17Fx().legalDef)*0.5+num(v17Fx().secDef)*0.5;
+    return clamp(q,0.25,0.95);
+  }
+  return 0.5;
+}
+function v191RevengeSettleCost(offer){
+  var cap=corpCapOf(offer.idx);
+  return Math.max(3000000, Math.round(cap*0.001/1000000)*1000000);
+}
+function v191ApplyRevengeDamage(type, mult, idx){
+  mult=num(mult,1);
+  var lines=[];
+  if(type==='lawsuit'){
+    var cap=corpCapOf(idx);
+    var fee=Math.round(Math.max(1000000, Math.round(cap*0.0004))*mult/100000)*100000;
+    S.cash=num(S.cash)-fee;
+    S.spec.rep=clamp(num(S.spec.rep)-Math.round(4*mult),0,100);
+    (S.biz||[]).forEach(function(b){ if(!b.sold) b.rating=clamp(num(b.rating,4.3)-0.10*mult,2,5); });
+    if(S.famBiz) S.famBiz.rating=clamp(num(S.famBiz.rating,4.3)-0.10*mult,2,5);
+    lines.push('법적 대응 비용 '+short(fee)+'원 · 인지도 -'+Math.round(4*mult)+' · 사업체 별점 하락');
+    return lines;
+  }
+  var kindMap={media:'smear', tax:'tax', raid:'ma', supply:'dump'};
+  var kind=kindMap[type]||'smear';
+  lines=v15ApplyIncomingDamage(kind, mult, {});
+  if(!lines.length) lines.push('피해가 반영되었습니다');
+  return lines;
+}
+function v191ResolveRevenge(offerId, r){
+  var offer=v191OfferById(offerId);
+  if(!offer||offer.kind!=='revenge') return {why:'대기 중인 복수가 없습니다'};
+  var idx=offer.idx, c=CORPS[idx]; if(!c) return {why:'기업을 찾을 수 없습니다'};
+  var rec=v191Rec(idx), rd=v191RevengeDef(offer.type), mult=num(offer.mult,1);
+  var damageMult=1, comp=0, ok=false, label='', lines=[];
+  if(r==='hitback'){
+    ok=chance(v191RevengeProb(offer,'hitback'));
+    if(ok){ damageMult=0.25; comp=Math.round(Math.max(2000000, corpCapOf(idx)*0.003)*mult/1000000)*1000000; label='맞받아치기 성공'; }
+    else { damageMult=1.25; label='맞받아치기 실패'; }
+  } else if(r==='defend'){
+    ok=chance(v191RevengeProb(offer,'defend'));
+    if(ok){ damageMult=0.15; label='변호사·PR 방어 성공'; }
+    else { damageMult=0.65; label='변호사·PR 방어 실패'; }
+  } else if(r==='settle'){
+    var cost=v191RevengeSettleCost(offer);
+    if(num(S.cash)<cost) return {why:'합의금 '+short(cost)+'원 부족', need:cost};
+    S.cash=num(S.cash)-cost;
+    damageMult=0; ok=true; label='합의금 제시 — 화해 성공';
+    rec.truceUntil=Math.max(num(rec.truceUntil,0),S.day+60);
+    rec.hostility=clamp(rec.hostility-25,0,100);
+    rec.fear=clamp(rec.fear-5,0,100);
+    lines.push('합의금 '+short(cost)+'원 지급 · 피해 없음 · 60일 휴전 · 적대도 -25');
+  } else {
+    r='endure'; damageMult=1.0; ok=true; label='그냥 버티기';
+    S.health.mental=clamp(num(S.health.mental)-6,0,100);
+    rec.fear=clamp(rec.fear-8,0,100);
+    lines.push('피해를 고스란히 받아냈습니다 · 멘탈 -6 · 상대가 기세를 얻어 공포도 -8');
+  }
+  if(damageMult>0){
+    var gm=(typeof v17GuardMul==='function')?clamp(num(v17GuardMul(),1),0.1,1):1;
+    var dmg=v191ApplyRevengeDamage(offer.type, damageMult*mult*gm, idx);
+    lines=lines.concat(dmg);
+  }
+  if(r==='hitback'&&ok){
+    S.cash=num(S.cash)+comp;
+    v15SetAiMod(idx,0.93);
+    S.spec.rep=clamp(num(S.spec.rep)+3,0,100);
+    lines.push('상대 기업가치 -7% · 배상금 '+short(comp)+'원 입금 · 인지도 +3');
+    var cr=v191OnCrushedRevenge(idx,'counter');
+    if(cr&&cr.line) lines.push(cr.line);
+  }
+  if(r==='defend'&&ok) rec.fear=clamp(rec.fear+6,0,100);
+  v191s().offers=v191s().offers.filter(function(x){ return x.id!==offer.id; });
+  rec.lastActionAt=S.day;
+  var tone=(r==='settle')?'info':(((r==='hitback'||r==='defend')&&ok)?'good':'bad');
+  var ico=(r==='hitback'?'🔥':(r==='defend'?'🛡️':(r==='settle'?'💸':'😤')));
+  var txt='🛡️ '+c.name+' '+rd.icon+' '+rd.name+' → '+label+(lines.length?' · '+lines[0]:'');
+  v15Log(txt, tone, ico);
+  save(true); render();
+  return {ok:true, r:r, label:label, lines:lines, comp:comp, tone:tone, idx:idx, offer:offer, type:rd.id,
+    title:(r==='hitback'?'🔥 맞받아치기':r==='defend'?'🛡️ 변호사·PR 방어':r==='settle'?'💸 합의금 제시':'😤 그냥 버티기')+' — '+c.name};
+}
+ACT.v191RevengeRespond=function(el){
+  var r=v191ResolveRevenge(el.getAttribute('data-oid'), el.getAttribute('data-r'));
+  if(!r) return;
+  if(r.why) return toast(r.why,'bad');
+  var rd=v191RevengeDef(r.type), c=CORPS[r.idx];
+  var h='<h3>'+esc(r.title)+'</h3>';
+  h+='<p class="lead">'+esc(c.name)+' · '+rd.icon+' '+esc(rd.name)+' 대응 결과 — '+esc(r.label)+'</p>';
+  h+='<div class="note '+(r.tone==='good'?'good':(r.tone==='bad'?'bad':''))+'"><span class="ic">'+(r.ok&&r.tone!=='bad'?'✓':'!')+'</span><div>'+esc(r.label)+'</div></div>';
+  if(r.lines.length){
+    h+='<div class="payslip">';
+    r.lines.forEach(function(x){ h+='<div class="ps-row"><span>'+esc(x)+'</span></div>'; });
+    h+='</div>';
+  }
+  h+=v191StatusBox(r.idx);
+  h+='<button class="btn pri full" data-act="closeSheet" style="margin-top:10px">확인</button>';
+  openSheet(h);
+};
+
+/* ---------------- 상태 박스 · 시트 UI ---------------- */
+function v191StatusBox(idx){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return '';
+  var r=v191Rec(idx), hs=v191HostStage(r.hostility), fs=v191FearStage(r.fear);
+  var h='<div class="stats">'+
+    '<div class="stat"><div class="k">🔥 적대도</div><div class="v">'+r.hostility+'<small>/100</small></div><div class="mini">'+hs.icon+' '+hs.name+'</div></div>'+
+    '<div class="stat"><div class="k">😱 공포도</div><div class="v">'+r.fear+'<small>/100</small></div><div class="mini">'+fs.icon+' '+fs.name+'</div></div>'+
+    '<div class="stat"><div class="k">내 공작</div><div class="v">'+r.hitsByMe+'<small>회</small></div><div class="mini">'+(v191ActiveAlliance(idx)?'👑 제휴':(v191ActiveTruce(idx)?'🤝 휴전 중':'교전 없음'))+'</div></div></div>';
+  h+='<div class="prog" style="margin-top:6px"><i style="width:'+clamp(r.hostility,0,100)+'%;background:linear-gradient(90deg,#ff8a5c,#d0342c)"></i></div>';
+  h+='<div class="mini">🔥 적대 '+r.hostility+' · '+hs.icon+' '+hs.name+' — 25 경계 / 55 적대 / 80 전면전</div>';
+  h+='<div class="prog" style="margin-top:4px"><i style="width:'+clamp(r.fear,0,100)+'%;background:linear-gradient(90deg,#ffe08a,#e0b263)"></i></div>';
+  h+='<div class="mini">😱 공포 '+r.fear+' · '+fs.icon+' '+fs.name+' — 25 긴장 / 55 공포 / 80 패닉 / 95 굴복 직전</div>';
+  if(v191ActiveTruce(idx)) h+='<div class="mini">🤝 휴전 중 — D-'+Math.max(0,Math.round(r.truceUntil-S.day))+' · 공작을 강행하면 휴전이 파기됩니다</div>';
+  if(v191ActiveAlliance(idx)) h+='<div class="mini">👑 제휴 중 — D-'+Math.max(0,Math.round(r.allianceUntil-S.day))+' · 배당 1.5배 · 매출 +8%</div>';
+  if(v191IntelActive()&&Number(v191s().intel.from)===idx) h+='<div class="mini">🕵️ 기밀 제공처 — D-'+Math.max(0,Math.round(v191s().intel.until-S.day))+' (다른 기업 공작 성공률 +15%p · 효과 ×1.35)</div>';
+  return h;
+}
+function v191CorpSheetBlock(idx){
+  var r=v191Rec(idx);
+  var h=v191StatusBox(idx);
+  var off=v191PendingOffer(idx);
+  if(off){
+    h+='<button class="btn gold full" data-act="v191OfferSheet" data-id="'+off.id+'" style="margin-top:8px">'+(off.kind==='negotiation'?'🤝 대기 중인 협상 제안 열기':'🔥 대기 중인 복수 대응 열기')+'</button>';
+  } else {
+    h+='<div class="mini" style="margin-top:5px">같은 기업에 공작·소송을 반복하면 적대도가 오르고, 체급 차·기업가치 타격으로 공포도가 쌓입니다. 공포가 높아지면 상대가 복수를 포기하거나 협상·굴복을 제안합니다.</div>';
+  }
+  return h;
+}
+function v191AttackSheetNote(idx){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return '';
+  var r=v191Rec(idx), hs=v191HostStage(r.hostility), fs=v191FearStage(r.fear);
+  var cls=(r.fear>=55)?'good':(r.hostility>=55?'bad':'');
+  var ic=fs.tone==='red'?'😱':(hs.tone==='red'?'🔥':'⚔️');
+  var h='<div class="note '+cls+'" style="margin-top:6px"><span class="ic">'+ic+'</span><div>'+
+    '<b>'+esc(c.name)+'</b> — 🔥 적대 '+r.hostility+' ('+hs.icon+' '+hs.name+') · 😱 공포 '+r.fear+' ('+fs.icon+' '+fs.name+') · 내 공작 '+r.hitsByMe+'회'+
+    (r.hitsByMe>=1?'<br><span class="mini">누적 '+r.hitsByMe+'회 — 2회차부터 복수·협상이 터지고, 3회째에는 반드시 반응합니다.</span>':'')+
+    '</div></div>';
+  if(v191ActiveAlliance(idx)) h+='<div class="note warn" style="margin-top:6px"><span class="ic">👑</span><div><b>제휴 중</b>입니다. 공작을 강행하면 제휴가 파기되고 적대도가 +25 급상승합니다.</div></div>';
+  else if(v191ActiveTruce(idx)) h+='<div class="note warn" style="margin-top:6px"><span class="ic">🤝</span><div><b>휴전 중</b>입니다. 공작을 강행하면 휴전이 파기되고 적대도가 +20 급상승합니다.</div></div>';
+  return h;
+}
+function v191ResultActions(idx){
+  var of=v191PendingOffer(idx); if(!of) return '';
+  var c=CORPS[of.idx]; if(!c) return '';
+  return '<button class="btn gold full" data-act="v191OfferSheet" data-id="'+of.id+'" style="margin-top:10px">'+
+    (of.kind==='negotiation'?'🤝 협상 제안 열기 — '+esc(c.name):'🔥 복수 대응 — '+esc(c.name))+'</button>';
+}
+function v191AlertBar(){
+  var o=S&&S.v191; if(!o||!o.offers||!o.offers.length) return '';
+  var h='<div class="note warn" style="margin-bottom:8px"><span class="ic">🚨</span><div style="flex:1;min-width:0">';
+  h+='<div style="font-weight:800;margin-bottom:5px">대기 중인 협상·복수 '+o.offers.length+'건</div>';
+  h+='<div style="display:flex;flex-direction:column;gap:6px">';
+  o.offers.slice(0,4).forEach(function(of){
+    var c=CORPS[of.idx]; if(!c) return;
+    var rec=v191Rec(of.idx), fs=v191FearStage(rec.fear);
+    var lab=(of.kind==='negotiation')?('🤝 '+c.name+' 협상 제안'):('🔥 '+c.name+' 복수 대응');
+    var sub=(of.kind==='negotiation')?('🔥 적대 '+rec.hostility+' · '+fs.icon+' 공포 '+rec.fear+' ('+fs.name+')')
+      :(v191RevengeDef(of.type).name+(of.war?' · 전면전':''));
+    h+='<button class="btn gold full" data-act="v191OfferSheet" data-id="'+of.id+'" style="justify-content:space-between;height:auto;min-height:40px;padding:7px 12px;gap:8px;text-align:left">'+
+      '<span style="font-weight:800">'+lab+'</span><span style="font-size:10.5px;font-weight:600;flex:0 0 auto">'+sub+' ›</span></button>';
+  });
+  h+='</div>';
+  if(o.offers.length>4) h+='<div class="mini" style="margin-top:5px">외 '+(o.offers.length-4)+'건 — 📌 진행 중에서 모두 확인</div>';
+  h+='</div></div>';
+  return h;
+}
+function v191NowBlock(){
+  var o=S&&S.v191; if(!o||!o.offers||!o.offers.length) return '';
+  var h='<div class="inv-h">🚨 대기 중인 협상·복수 <span>'+o.offers.length+'건</span></div>';
+  o.offers.forEach(function(of){
+    var c=CORPS[of.idx]; if(!c) return;
+    var rec=v191Rec(of.idx), fs=v191FearStage(rec.fear), hs=v191HostStage(rec.hostility);
+    h+='<div class="item compact"><div class="body"><div class="t">'+(of.kind==='negotiation'?'🤝 '+esc(c.name)+' 협상 제안':'🔥 '+esc(c.name)+' 복수 대응')+
+      ' <span class="tag red">🔥 적대 '+rec.hostility+' · '+fs.icon+' 공포 '+rec.fear+'</span></div>'+
+      '<div class="d">'+(of.kind==='negotiation'?(of.tier==='surrender'?'🏳️ 백기 투항 협상 — ':of.tier==='panic'?'😱 패닉 협상 — ':of.tier==='awe'?'😰 공포 협상 — ':'')+esc(of.quote):esc(v191RevengeDef(of.type).name+(of.war?' · 전면전':'')+' — '+of.quote))+'</div></div>'+
+      '<div class="r"><button class="btn xs gold" data-act="v191OfferSheet" data-id="'+of.id+'">'+(of.kind==='negotiation'?'협상':'대응')+'</button></div></div>';
+  });
+  return h;
+}
+ACT.v191OfferSheet=function(el){
+  var id=el.getAttribute('data-id');
+  var offer=v191OfferById(id);
+  if(!offer){ closeSheet(); return; }
+  var idx=offer.idx, c=CORPS[idx];
+  if(!c){ closeSheet(); return; }
+  var h='';
+  if(offer.kind==='negotiation'){
+    var tierTag=(offer.tier==='surrender')?'<span class="tag red">🏳️ 백기 투항</span>'
+      :(offer.tier==='panic'?'<span class="tag red">😱 패닉</span>':(offer.tier==='awe'?'<span class="tag gold">😰 공포</span>':'<span class="tag">협상</span>'));
+    h+='<h3>🤝 협상 제안 — '+esc(c.name)+' '+tierTag+'</h3>';
+    h+='<div class="note '+(offer.tier==='calm'?'':'good')+'"><span class="ic">💬</span><div>'+esc(offer.quote)+'</div></div>';
+    h+=v191StatusBox(idx);
+    h+='<div class="inv-h">협상 카드 <span>하나를 선택하세요</span></div>';
+    offer.opts.forEach(function(oid){
+      var t=v191NegTerms(idx, oid);
+      if(!t) return;
+      h+='<button class="issue-opt" data-act="v191NegAccept" data-oid="'+offer.id+'" data-opt="'+oid+'"><span class="oi">'+t.icon+'</span><div><div class="ol">'+esc(t.label)+'</div><div class="on2">'+esc(t.desc)+'</div></div></button>';
+    });
+    h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">나중에 결정하기</button>';
+  } else {
+    var rd=v191RevengeDef(offer.type);
+    var p1=v191RevengeProb(offer,'hitback'), p2=v191RevengeProb(offer,'defend');
+    var sc=v191RevengeSettleCost(offer);
+    h+='<h3>🔥 복수 대응 — '+esc(c.name)+(offer.war?' <span class="tag red">전면전</span>':'')+'</h3>';
+    h+='<p class="lead">'+esc(offer.quote)+'</p>';
+    h+='<div class="issue-card"><div class="issue-h">'+rd.icon+' '+esc(rd.name)+'<span class="tag red" style="margin-left:auto">피해 ×'+num(offer.mult,1).toFixed(2)+'</span></div><div class="issue-b">'+esc(rd.desc)+'<br><b>'+esc(rd.playerHit)+'</b></div></div>';
+    h+=v191StatusBox(idx);
+    h+='<div class="inv-h">대응 선택 <span>결과가 재계·공작 타임라인에 기록됩니다</span></div>';
+    h+='<button class="issue-opt" data-act="v191RevengeRespond" data-oid="'+offer.id+'" data-r="hitback"><span class="oi">🔥</span><div><div class="ol">맞받아치기 (강한 반격) <span class="tag gold">성공 '+Math.round(p1*100)+'%</span></div><div class="on2">성공 시 상대 기업가치 -7% · 배상금 입금 · 공포도 급상승. 실패 시 피해가 커집니다.</div></div></button>';
+    h+='<button class="issue-opt" data-act="v191RevengeRespond" data-oid="'+offer.id+'" data-r="defend"><span class="oi">🛡️</span><div><div class="ol">변호사·PR 방어 <span class="tag em">성공 '+Math.round(p2*100)+'%</span></div><div class="on2">성공 시 피해를 거의 막아냅니다. 실패 시 피해가 절반 넘게 남습니다.</div></div></button>';
+    h+='<button class="issue-opt" data-act="v191RevengeRespond" data-oid="'+offer.id+'" data-r="settle"><span class="oi">💸</span><div><div class="ol">합의금 제시 (화해 시도) <span class="tag">'+short(sc)+'원</span></div><div class="on2">합의금을 주고 피해를 없앤 뒤 60일 휴전 — 적대도 -25.</div></div></button>';
+    h+='<button class="issue-opt" data-act="v191RevengeRespond" data-oid="'+offer.id+'" data-r="endure"><span class="oi">😤</span><div><div class="ol">그냥 버티기</div><div class="on2">피해를 고스란히 받지만 비용은 없습니다 · 멘탈 -6 · 공포도 -8.</div></div></button>';
+    h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">나중에 대응하기</button>';
+  }
+  openSheet(h);
+};
+function v191QueueOffer(){
+  if(!S||!S.v191||!S.v191.offers||!S.v191.offers.length) return;
+  if(typeof setTimeout!=='function') return;
+  setTimeout(function(){
+    try{
+      if(S&&S.v191&&S.v191.offers.length&&!hasSheet()){
+        ACT.v191OfferSheet({getAttribute:function(k){ return k==='data-id'?S.v191.offers[0].id:null; }});
+      }
+    }catch(e){}
+  },520);
+}
+
+/* ---------------- 월간 정산 — 냉각·만료 ---------------- */
+function v191MonthlyTick(){
+  if(!S||!S.v191) return;
+  var o=v191s();
+  for(var k in o.rec){
+    var r=o.rec[k]; if(!r) continue;
+    if(S.day-num(r.lastActionAt,-99)>=60){
+      r.hostility=Math.max(0,Math.round(num(r.hostility)-4));
+      r.fear=Math.max(0,Math.round(num(r.fear)-3));
+    }
+  }
+  if(o.offers.length){
+    var keep=[];
+    o.offers.forEach(function(of){
+      if(S.day-num(of.day,0)>140){
+        var cc=CORPS[of.idx];
+        if(cc) v15Log('⏳ '+(of.kind==='negotiation'?'협상 제안':'복수 대응')+' 만료 — '+cc.name,'info','⏳');
+      } else keep.push(of);
+    });
+    o.offers=keep;
+  }
+  if(o.intel&&num(o.intel.until,0)<=S.day) o.intel=null;
+  if(o.log.length>20) o.log=o.log.slice(0,20);
 }
 
 /* =========================================================================
