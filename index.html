@@ -668,7 +668,7 @@ details.acc.plain>summary{font-size:11.5px;font-weight:700;min-height:40px;paddi
    리얼 인생 타이쿤 v1.0 REAL — core utilities
    ========================================================================= */
 'use strict';
-var APP_VER='v1.9.1 REAL';
+var APP_VER='v1.9.2 REAL';
 var SAVE_VERSION=7;
 var KEY_AUTO='rlt_save_auto', KEY_SLOT='rlt_slot_', KEY_UI='rlt_ui', KEY_MP='rlt_mp_room', KEY_META='rlt_meta';
 var START_Y=2026, START_M=3, START_D=2;   /* 2026-03-02 (월) 고1 입학 */
@@ -739,15 +739,57 @@ function toast(msg,tone){
   el.textContent=msg; el.className='on '+(tone||'');
   clearTimeout(toast._t); toast._t=setTimeout(function(){ el.className=''; },2200);
 }
-var _sheetQueue=[];
+var _sheetQueue=[], _sheetKey='', _sheetSeq=0;
 function queueSheet(fn){
   if(typeof fn!=='function') return;
   if(hasSheet()){ _sheetQueue.push(fn); }
   else { fn(); }
 }
-function openSheet(html){ var w=$('sheetWrap'); if(!w) return; var sh=$('sheet'); sh.innerHTML='<div class="grab"></div><button class="sheet-x" data-act="closeSheet" aria-label="닫기">✕</button>'+html; try{ sh.scrollTop=0; }catch(e){} w.classList.add('on'); }
+/* v1.9.2 — 시트 식별 키: 첫 <h3> 제목(숫자는 #으로 정규화). 제목이 없으면 매번 새 시트로 연다 */
+function rltSheetKeyOf(html){
+  var s=String(html==null?'':html);
+  var m=s.match(/<h3[^>]*>([\s\S]*?)<\/h3>/);
+  if(!m) return '';
+  return String(m[1]).replace(/<[^>]*>/g,' ').replace(/&[a-zA-Z#0-9]+;/g,' ').replace(/\d+/g,'#').replace(/\s+/g,' ').trim();
+}
+/* v1.9.2 — openSheet(html, key)
+   · 이미 열린 시트를 같은 키로 다시 그리면(사업장 운영 +1호점·직원 채용 등) 시트를 닫지 않고
+     스크롤 위치(sh.scrollTop)와 펼쳐 둔 <details>, 채팅창 스크롤까지 그대로 보존한다.
+   · 새 시트를 열 때만 맨 위(scrollTop=0)에서 시작한다.
+   · iOS/WKWebView: innerHTML 교체 순간 높이가 0으로 줄어 스크롤이 0으로 클램프되지 않게
+     교체 직전 높이를 고정하고 다음 프레임에 해제한다. */
+function openSheet(html, key){
+  var w=$('sheetWrap'); if(!w) return; var sh=$('sheet'); if(!sh) return;
+  key=String(key||rltSheetKeyOf(html)||('~'+(++_sheetSeq)));
+  var isOn=w.classList.contains('on');
+  var refresh=!!(isOn && _sheetKey && key===_sheetKey);
+  var st=0, dets=null, chats=null, prevH=0;
+  if(refresh){
+    st=num(sh.scrollTop,0); prevH=num(sh.offsetHeight,0);
+    dets=(typeof rltCaptureDetails==='function')?rltCaptureDetails(sh):null;
+    chats=[];
+    try{ var cs=sh.querySelectorAll?sh.querySelectorAll('.chat'):[]; for(var i=0;i<cs.length;i++) chats.push(num(cs[i].scrollTop,0)); }catch(e){ chats=[]; }
+    if(prevH>0){ try{ sh.style.height=prevH+'px'; }catch(e){} }
+  }
+  sh.innerHTML='<div class="grab"></div><button class="sheet-x" data-act="closeSheet" aria-label="닫기">✕</button>'+html;
+  if(refresh){
+    if(dets&&typeof rltRestoreDetails==='function') rltRestoreDetails(sh,dets);
+    try{ sh.scrollTop=st; }catch(e){}
+    try{ var cs2=sh.querySelectorAll?sh.querySelectorAll('.chat'):[]; for(var j=0;j<cs2.length&&chats&&j<chats.length;j++) cs2[j].scrollTop=chats[j]; }catch(e){}
+    var _st=st;
+    var _rel=function(){ try{ sh.style.height=''; }catch(e){} try{ if(Math.abs(num(sh.scrollTop,0)-_st)>2) sh.scrollTop=_st; }catch(e){} };
+    try{ if(typeof requestAnimationFrame==='function'){ requestAnimationFrame(function(){ _rel(); requestAnimationFrame(_rel); }); } }catch(e){}
+    try{ if(typeof setTimeout==='function') setTimeout(_rel,0); }catch(e){}
+  } else {
+    try{ sh.style.height=''; }catch(e){}
+    try{ sh.scrollTop=0; }catch(e){}
+  }
+  _sheetKey=key;
+  w.classList.add('on');
+}
 function closeSheet(){
   var w=$('sheetWrap'); if(w) w.classList.remove('on');
+  _sheetKey='';
   if(_sheetQueue.length){ var next=_sheetQueue.shift(); setTimeout(function(){ if(!hasSheet()) next(); },40); }
 }
 function hasSheet(){ var w=$('sheetWrap'); return !!(w&&w.classList.contains('on')); }
@@ -2711,6 +2753,23 @@ var V191_COLLAPSE_LINES=[
   '{N} 이사회가 “회장님 건드리면 회사가 사라집니다”라며 보복 계획을 폐기했습니다'
 ];
 
+/* ---------------- v1.9.2 — 🏛️ 의정 직권 압박 4종 (현직 국회의원 이상) ---------------- */
+var V192_POL_PRESS=[
+  {id:'summon', icon:'🎤', name:'국정감사 증인 소환', min:3, cool:20,
+   desc:'총수·대표를 국회 증인석에 세웁니다 — 공포 +22 · 적대 +18 · 기업가치 -4% · 지지율 +2 (직권 · 비용 0 · 15% 여론 역풍)',
+   short:'공포 +22 · 적대 +18 · 기업가치 -4% · 지지율 +2'},
+  {id:'probe', icon:'🔍', name:'공정위·국세청 조사 요구', min:3, cool:25,
+   desc:'관계기관에 조사를 요구합니다 — 공포 +25 · 적대 +22. 절세·갑질 기업 적중 시 기업가치 -10% + 추징금, 불발 시 -2%',
+   short:'공포 +25 · 적대 +22 · 적중 시 기업가치 -10% + 추징금'},
+  {id:'bill', icon:'📜', name:'맞춤 규제·입법 발의', min:3, cool:30,
+   desc:'해당 업종을 옥죄는 법안을 발의합니다 — 공포 +30 · 적대 +25 · 기업가치 -4% + 120일간 매달 -0.5% (대통령은 직권 시행으로 강화)',
+   short:'공포 +30 · 적대 +25 · 120일 지속 압박 (대통령 강화)'},
+  {id:'deal', icon:'🤝', name:'비공개 회동 딜 (합의 압박)', min:3, cool:15,
+   desc:'조용히 불러 뒷거래를 요구합니다 — 성공 시 후원금·할인 지분·휴전 / 들키면 스캔들·지지율 하락',
+   short:'성공: 후원금·할인 지분·휴전 / 실패: 스캔들·지지율 하락'}
+];
+function v192PressDef(id){ for(var i=0;i<V192_POL_PRESS.length;i++) if(V192_POL_PRESS[i].id===id) return V192_POL_PRESS[i]; return null; }
+
 /* =========================================================================
    STATE
    ========================================================================= */
@@ -2816,6 +2875,7 @@ function newState(g){
   s.dg=v15DgFix(null); s.v15=v15StateFix(null); s.v17=v17StateFix(null);
   s.v19=(typeof v19StateFix==='function')?v19StateFix(null, 0):null;
   s.v191=(typeof v191StateFix==='function')?v191StateFix(null):null;
+  s.v192=(typeof v192StateFix==='function')?v192StateFix(null):null;
   s.news=[{t:0, txt:'만 '+age+'세 · 통장 '+short(g.wealth.cash)+'원. 이제 내 인생은 내가 꾸린다.', tone:'info'}];
   attachCar(s);
   return s;
@@ -2937,6 +2997,7 @@ function migrate(o){
   if(typeof v19NormKids==='function') v19NormKids(s);
   if(typeof v19NormState==='function') v19NormState(s);
   s.v191=v191StateFix(s.v191);
+  s.v192=(typeof v192StateFix==='function')?v192StateFix(s.v192):null;
   return s;
 }
 
@@ -3431,6 +3492,7 @@ function settleMonth(){
   /* v1.9 — 자녀 교육 성장·이벤트 / 연인·친구 관계 / 컬렉션·자선재단 */
   if(typeof v19MonthlyTick==='function') v19MonthlyTick();
   if(typeof v191MonthlyTick==='function') v191MonthlyTick();
+  if(typeof v192MonthlyTick==='function') v192MonthlyTick();
   /* v1.6 — 결혼 성향별 패시브 월간 정산 */
   if(typeof v16MonthlyTick==='function') v16MonthlyTick();
   /* v1.7 — 본사 사기·해외 지사·킹메이커 정산 */
@@ -3623,7 +3685,8 @@ ACT.punch=function(){
   ACT.parttimeSheet();
 };
 ACT.parttimeSheet=function(){
-  var h='<h3>오늘 할 일</h3><p class="lead">직장이 없습니다. 알바로 버티거나 구직하세요.</p>';
+  var ptDone=num(S.flags.ptToday);
+  var h='<h3>오늘 할 일</h3><p class="lead">직장이 없습니다. 알바로 버티거나 구직하세요. · 일과 AP '+num(S.ap)+'/'+num(S.apMax)+' · 오늘 알바 '+ptDone+'/2</p>';
   PT.forEach(function(d){
     if(d.id==='tutor'&&specScore()<40) return;
     if(d.id==='delivery'&&!S.car) return;
@@ -3632,7 +3695,7 @@ ACT.parttimeSheet=function(){
       '<div class="r"><div class="big n pos">+'+short(d.wage*d.hours)+'</div><div class="small">1 AP</div></div></button>';
   });
   h+='<button class="btn slate full" data-act="go" data-tab="work" data-sub="job" style="margin-top:8px">구직하러 가기</button>';
-  openSheet(h);
+  openSheet(h,'parttime');
 };
 var PT=[
   {id:'cvs',name:'편의점·카페', wage:10030,hours:4,fat:20,cond:0,icon:'🏪',note:'시급 10,030원 · 4시간'},
@@ -3654,7 +3717,8 @@ ACT.parttime=function(el){
   S.health.mental=clamp(S.health.mental-(d.fat>25?4:2),0,100);
   S.flags.ptToday=num(S.flags.ptToday)+1;
   news(d.name+' 알바 +'+short(pay)+'원','good');
-  closeSheet(); save(true); render();
+  toast(d.name+' 알바 +'+short(pay)+'원 (오늘 '+num(S.flags.ptToday)+'/2 · 일과 AP '+num(S.ap)+'/'+num(S.apMax)+')','good');
+  save(true); render(); ACT.parttimeSheet();   /* v1.9.2 — 시트를 닫지 않고 갱신 (적용 후 화면 유지) */
 };
 
 /* ---------------- 직장 ---------------- */
@@ -3943,7 +4007,7 @@ ACT.rest=function(){
     S.health.mental=clamp(S.health.mental+9,0,100);
   }
   news('푹 쉬었습니다','info');
-  save(true); render();
+  save(true); render(); if(hasSheet()) ACT.sheetCare();   /* v1.9.2 — 컨디션 시트가 열려 있으면 닫지 않고 수치 갱신 */
 };
 ACT.exercise=function(){
   if(healBlock()) return;
@@ -3952,7 +4016,7 @@ ACT.exercise=function(){
   S.health.mental=clamp(S.health.mental+4,0,100);
   addFat(8);
   news('운동 — 체력 상승','good');
-  save(true); render();
+  save(true); render(); if(hasSheet()) ACT.sheetCare();   /* v1.9.2 — 컨디션 시트가 열려 있으면 닫지 않고 수치 갱신 */
 };
 ACT.hobby=function(){
   if(S.cash<30000) return toast('취미 비용 3만 원 필요','bad');
@@ -3960,7 +4024,7 @@ ACT.hobby=function(){
   S.cash-=30000;
   S.health.mental=clamp(S.health.mental+12,0,100);
   news('취미 활동 — 스트레스 해소','good');
-  save(true); render();
+  save(true); render(); if(hasSheet()) ACT.sheetCare();   /* v1.9.2 — 컨디션 시트가 열려 있으면 닫지 않고 수치 갱신 */
 };
 ACT.travel=function(){
   if(S.cash<800000) return toast('여행비 80만 원 필요','bad');
@@ -3970,7 +4034,7 @@ ACT.travel=function(){
   S.health.fat=clamp(S.health.fat-20,0,120);
   S.health.cond=clamp(S.health.cond+5,0,100);
   news('여행 다녀왔습니다 — 멘탈 회복','good');
-  save(true); render();
+  save(true); render(); if(hasSheet()) ACT.sheetCare();   /* v1.9.2 — 컨디션 시트가 열려 있으면 닫지 않고 수치 갱신 */
 };
 ACT.study=function(el){
   if(healBlock()) return;
@@ -4035,13 +4099,15 @@ ACT.trade=function(el){
     if(S.cash<cost) return toast('현금 부족 ('+wonShort(cost)+' 필요)','bad');
     var h=S.holdings[code]||{q:0,avg:0};
     h.avg=Math.round((h.q*h.avg+q*p)/(h.q+q)); h.q+=q; S.holdings[code]=h; S.cash-=cost;
+    toast(st.name+' '+q+'주 매수 -'+short(cost)+'원','good');
   } else {
     var hh=S.holdings[code]; if(!hh||hh.q<q) return toast('보유 수량 부족','bad');
     var proceeds=Math.round(q*p*(1-0.00015-0.0018));
     hh.q-=q; if(hh.q<=0) delete S.holdings[code];
     S.cash+=proceeds; news(st.name+' '+q+'주 매도 +'+short(proceeds)+'원','info');
+    toast(st.name+' '+q+'주 매도 +'+short(proceeds)+'원','info');
   }
-  closeSheet(); save(true); render();
+  save(true); render(); ACT.sheetStock(el);   /* v1.9.2 — 시트 유지·보유수량 갱신 */
 };
 ACT.sellAllStock=function(){
   var tot=0;
@@ -4079,12 +4145,14 @@ ACT.tradeCoin=function(el){
     if(S.cash<cost) return toast('현금 부족','bad');
     var h=S.coins[code]||{q:0,avg:0};
     h.avg=Math.round((h.q*h.avg+q*p)/(h.q+q)); h.q+=q; S.coins[code]=h; S.cash-=cost;
+    toast(cd.name+' '+q+'개 매수 -'+short(cost)+'원','good');
   } else {
     var hh=S.coins[code]; if(!hh||hh.q<q) return toast('보유 수량 부족','bad');
     var pr=Math.round(q*p*0.998); hh.q-=q; if(hh.q<=0) delete S.coins[code];
     S.cash+=pr; news(cd.name+' '+q+'개 매도 +'+short(pr)+'원','info');
+    toast(cd.name+' '+q+'개 매도 +'+short(pr)+'원','info');
   }
-  closeSheet(); save(true); render();
+  save(true); render(); ACT.sheetCoin(el);   /* v1.9.2 — 시트 유지·보유수량 갱신 */
 };
 
 /* ---------------- 예금 ---------------- */
@@ -4422,7 +4490,7 @@ ACT.buyCar=function(el){
   S.activeCarId=cd.id;
   if(typeof v17Seen==='function'){ v17Seen('car',cd.id); v17CheckTitles(); }
   news(cd.name+' 구매 — 차고 '+S.cars.length+'대 (대표 차량으로 설정)','good');
-  closeSheet(); save(true); render();
+  save(true); render(); ACT.sheetCar(el);   /* v1.9.2 — 차 시트 유지·보유 상태로 갱신 */
   toast(cd.name+' 차고에 추가 · 오늘 탈 차로 설정','good');
 };
 
@@ -4438,7 +4506,7 @@ ACT.sheetCare=function(){
     '<button class="btn" data-act="hobby">🎮 취미 3만 (1 AP)</button>'+
     '<button class="btn" data-act="travel">✈️ 여행 80만 (1 AP)</button>'+
   '</div>';
-  openSheet(h);
+  openSheet(h,'care');
 };
 
 /* ---------------- 옷 ---------------- */
@@ -4770,7 +4838,9 @@ ACT.callPerson=function(el){
     save(true); render();
     return;
   }
-  closeSheet(); save(true); render();
+  var _lastN=(S.news&&S.news[0])?S.news[0]:null;
+  if(_lastN) toast(_lastN.txt,_lastN.tone==='bad'?'bad':(_lastN.tone==='good'?'good':'info'));
+  save(true); render(); ACT.sheetPhoneCall();   /* v1.9.2 — 연락처 시트 유지·갱신 */
 };
 ACT.buyAuction=function(el){
   var id=el.getAttribute('data-id'), it=null, idx=-1;
@@ -4847,7 +4917,7 @@ function lottoSheetHtml(){
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
   return h;
 }
-ACT.lotto=function(){ openSheet(lottoSheetHtml()); };
+ACT.lotto=function(){ openSheet(lottoSheetHtml(),'lotto'); };
 ACT.playLotto=function(el){
   var games=Math.max(1,Math.floor(num(el.getAttribute('data-games'),1)));
   var cost=games*5000;
@@ -4865,7 +4935,7 @@ ACT.playLotto=function(el){
   LOTTO_LAST={draw:draw,games:out,win:total,cost:cost};
   news('로또 '+games+'게임 ('+short(cost)+'원) — '+(total>0?short(total)+'원 당첨':'당첨 없음'), total>0?'good':'info');
   save(true); render();
-  openSheet(lottoSheetHtml());
+  openSheet(lottoSheetHtml(),'lotto');
   if(total>0){
     var best=9; LOTTO_LAST.games.forEach(function(g){ if(g.rank&&g.rank<best) best=g.rank; });
     toast(best+'등 당첨 · '+wonShort(total),'good');
@@ -5001,16 +5071,32 @@ function rltRestoreDetails(el, arr){
     if(arr[b].i<ds.length&&!used['i'+arr[b].i]){ ds[arr[b].i].open=true; used['i'+arr[b].i]=1; used[b]=1; }
   }
 }
+/* v1.9.2 — 메인 화면 스크롤 읽기/쓰기 (iOS window·documentElement·body 모두 대응) */
+function rltGetScrollY(){
+  var y=0;
+  try{ y=num(window.pageYOffset||window.scrollY||0,0); }catch(e){}
+  if(!y){ try{ y=num(document.documentElement&&document.documentElement.scrollTop,0)||num(document.body&&document.body.scrollTop,0); }catch(e){} }
+  return y;
+}
+function rltSetScrollY(y){
+  y=Math.max(0,num(y,0));
+  try{ window.scrollTo(0,y); }catch(e){}
+  try{ if(document.documentElement) document.documentElement.scrollTop=y; }catch(e){}
+  try{ if(document.body) document.body.scrollTop=y; }catch(e){}
+}
+function rltReleaseMinH(el){ try{ if(el&&el.style&&el.style.minHeight) el.style.minHeight=''; }catch(e){} }
 function renderScreen(){
   var el=$('screen'); if(!el||!S) return;
   var vk=rltViewKey();
   var same=(vk===__rltLastView && !!(el.innerHTML||''));
-  var prevY=0, prevST=0, dets=[];
+  var prevY=0, prevST=0, dets=[], prevH=0;
   if(same){
-    try{ prevY=num(window.pageYOffset||window.scrollY||0,0); }catch(e){}
-    if(!prevY){ try{ prevY=num(document.documentElement&&document.documentElement.scrollTop,0)||num(document.body&&document.body.scrollTop,0); }catch(e){} }
+    prevY=rltGetScrollY();
     prevST=num(el.scrollTop,0);
     dets=rltCaptureDetails(el);
+    prevH=num(el.scrollHeight,0);
+    /* v1.9.2 — iOS/WKWebView: innerHTML 교체 순간 높이가 0으로 줄어 scroll이 0으로 클램프되는 것 방지 */
+    if(prevH>0){ try{ el.style.minHeight=prevH+'px'; }catch(e){} }
   }
   var html='';
   if(UI.tab==='home') html=pageHome();
@@ -5022,20 +5108,23 @@ function renderScreen(){
   if(same){
     rltRestoreDetails(el, dets);
     try{ el.scrollTop=prevST; }catch(e){}
+    rltSetScrollY(prevY);
     if(prevY>0){
-      try{ window.scrollTo(0,prevY); }catch(e){}
       var _ry=prevY;
       try{
         if(typeof requestAnimationFrame==='function'){
-          requestAnimationFrame(function(){ try{ window.scrollTo(0,_ry); }catch(e){} });
-          requestAnimationFrame(function(){ requestAnimationFrame(function(){ try{ if(Math.abs(num(window.pageYOffset||window.scrollY||0,0)-_ry)>2) window.scrollTo(0,_ry); }catch(e){} }); });
+          requestAnimationFrame(function(){ rltReleaseMinH(el); rltSetScrollY(_ry); });
+          requestAnimationFrame(function(){ requestAnimationFrame(function(){ try{ if(Math.abs(rltGetScrollY()-_ry)>2) rltSetScrollY(_ry); }catch(e){} }); });
         }
       }catch(e){}
-      try{ setTimeout(function(){ try{ var y2=num(window.pageYOffset||window.scrollY||0,0); if(Math.abs(y2-_ry)>2) window.scrollTo(0,_ry); }catch(e){} },0); }catch(e){}
+      try{ setTimeout(function(){ rltReleaseMinH(el); try{ if(Math.abs(rltGetScrollY()-_ry)>2) rltSetScrollY(_ry); }catch(e){} },0); }catch(e){}
+    } else {
+      rltReleaseMinH(el);
     }
   } else {
-    el.scrollTop=0;
-    try{ window.scrollTo(0,0); }catch(e){}
+    rltReleaseMinH(el);
+    try{ el.scrollTop=0; }catch(e){}
+    rltSetScrollY(0);
   }
   __rltLastView=vk;
 }
@@ -6240,23 +6329,23 @@ ACT.bjDeal=function(){
   if(my===21) bjSettle('blackjack');
   else if(my>21) bjSettle('lose');
   else CAS_LAST={bet:bet,win:0,txt:'딜 시작 — 베팅 '+short(bet)+'원 · 내 패 '+bjTotal(BJ.me)};
-  save(true); render(); openSheet(casinoHtml());
+  save(true); render(); openSheet(casinoHtml(),'casino');
 };
 ACT.bjHit=function(){
   if(!BJ||BJ.done) return;
   BJ.me.push(bjCard());
   if(bjTotal(BJ.me)>21) bjSettle('lose');
   else CAS_LAST={bet:BJ.bet,win:0,txt:'히트 — 내 패 '+bjTotal(BJ.me)};
-  save(true); render(); openSheet(casinoHtml());
+  save(true); render(); openSheet(casinoHtml(),'casino');
 };
 ACT.bjStand=function(){
   if(!BJ||BJ.done) return;
   while(bjTotal(BJ.dl)<17) BJ.dl.push(bjCard());
   var me=bjTotal(BJ.me), dl=bjTotal(BJ.dl);
   bjSettle(dl>21?'win':(me>dl?'win':(me===dl?'push':'lose')));
-  save(true); render(); openSheet(casinoHtml());
+  save(true); render(); openSheet(casinoHtml(),'casino');
 };
-ACT.bjEnd=function(){ BJ=null; openSheet(casinoHtml()); };
+ACT.bjEnd=function(){ BJ=null; openSheet(casinoHtml(),'casino'); };
 
 function bjSectionHtml(){
   var h='<div class="divider"></div><div class="inv-h">블랙잭 <span>21에 가깝게 · 블랙잭 2.5배</span></div>';
@@ -6292,7 +6381,7 @@ function casinoHtml(){
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">나가기</button>';
   return h;
 }
-ACT.casinoSheet=function(){ openSheet(casinoHtml()); };
+ACT.casinoSheet=function(){ openSheet(casinoHtml(),'casino'); };
 ACT.baccarat=function(el){
   var side=el.getAttribute('data-side');
   var bet=betValue('cbet',CASINO_MIN);
@@ -6314,7 +6403,7 @@ ACT.baccarat=function(el){
   CAS_LAST={bet:bet,win:win,txt:txt};
   gambleNote(bet,win>bet);
   news('바카라 '+(win>bet?'적중 +'+short(win-bet)+'원':(win===bet?'무승부':'패배 -'+short(bet)+'원')),tone);
-  save(true); render(); openSheet(casinoHtml());
+  save(true); render(); openSheet(casinoHtml(),'casino');
 };
 
 /* ---- 경마 ---- */
@@ -6341,7 +6430,7 @@ function horseHtml(){
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">나가기</button>';
   return h;
 }
-ACT.horseSheet=function(){ openSheet(horseHtml()); };
+ACT.horseSheet=function(){ openSheet(horseHtml(),'horse'); };
 ACT.raceHorse=function(el){
   var idx=Number(el.getAttribute('data-h'));
   var hh=HORSES[idx]; if(!hh) return;
@@ -6360,7 +6449,7 @@ ACT.raceHorse=function(el){
   HORSE_LAST={bet:bet,win:win,txt:(winIdx===idx?'적중! ':'아쉽습니다 — ')+res+(win>0?' · '+wonShort(win)+' 회수':' · '+short(bet)+'원 잃었습니다')};
   gambleNote(bet,win>bet);
   news('경마 '+(win>bet?'적중 +'+short(win-bet)+'원':'패배 -'+short(bet)+'원')+' · '+res,win>bet?'good':'bad');
-  save(true); render(); openSheet(horseHtml());
+  save(true); render(); openSheet(horseHtml(),'horse');
 };
 
 /* ================= 재계 순위 · 기업 지분 ================= */
@@ -6591,7 +6680,7 @@ function chatHtml(who){
 ACT.chatSheet=function(el){
   var who=el.getAttribute('data-who');
   if(who==='love'&&!partnerName()) return toast('연락할 연인·배우자가 없습니다','bad');
-  openSheet(chatHtml(who));
+  openSheet(chatHtml(who),'chat:'+who);
 };
 ACT.sendMsg=function(el){
   var who=el.getAttribute('data-who');
@@ -6615,7 +6704,7 @@ ACT.sendMsg=function(el){
     if(who==='friend') addNetwork(1);
   }
   save(true); render();
-  openSheet(chatHtml(who));
+  openSheet(chatHtml(who),'chat:'+who);
 };
 
 /* =========================================================================
@@ -7583,7 +7672,7 @@ function openOpSheet(b,isFam){
   }
   h+='<div style="margin-top:4px">'+infoRow('사업 위험도',riskLabel(eco.risk))+'</div>';
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
-  openSheet(h);
+  openSheet(h, 'op:'+(isFam?'fam':(b&&b.id||'')));
 }
 ACT.sheetBiz=function(el){ var b=findBiz(el.getAttribute('data-id')); if(!b) return; openOpSheet(b,false); };
 ACT.sheetFamBiz=function(){ if(!S.famBiz) return toast('승계한 가업이 없습니다','info'); openOpSheet(S.famBiz,true); };
@@ -8296,6 +8385,7 @@ function polActsCard(){
       '<span class="pa-n">'+a.name+'</span><span class="pa-d">'+(r.ok?esc(a.desc):esc(r.why))+'</span></button>';
   });
   h+='</div>';
+  if(typeof v192PolOfficeBlock==='function') h+=v192PolOfficeBlock();
   return h;
 }
 function polRunCard(){
@@ -8335,6 +8425,7 @@ function polPage(){
   var h2='';
   h2+='<div class="note" style="margin-bottom:8px"><span class="ic">🏛️</span><div>당선되면 직책마다 다른 정치 플레이가 열립니다 — <b>국정감사·대정부 질의</b>, <b>지역구 예산</b>, <b>계파 협상</b>, <b>재벌 회동</b>, <b>청문회 방어</b>. 대통령은 매일 국정 3건을 결재합니다.</div></div>';
   h2+=polRunCard();
+  if(typeof v192PolOfficeBlock==='function') h2+=v192PolOfficeBlock();
   return card('정치',S.pol?('현직 '+polStep(S.pol.office).name):'출마',h2,'🏛️');
 }
 
@@ -8679,12 +8770,12 @@ function dgSheetHtml(){
 }
 ACT.danggeun=function(){
   dgEnsureListings();
-  openSheet(dgSheetHtml());
+  openSheet(dgSheetHtml(),'dg');
 };
 ACT.dgTab=function(el){
   var g=dgState(); g.tab=el.getAttribute('data-v')||'market';
   dgEnsureListings();
-  openSheet(dgSheetHtml());
+  openSheet(dgSheetHtml(),'dg');
 };
 ACT.dgRefresh=function(){
   var g=dgState();
@@ -8692,7 +8783,7 @@ ACT.dgRefresh=function(){
   g.refreshDay=S.day; g.listings=dgGenListings(6); g.listDay=S.day;
   g.history.unshift({day:S.day, txt:'동네 매물 새로고침', tone:'info'});
   toast('새 매물을 불러왔습니다','good');
-  openSheet(dgSheetHtml());
+  openSheet(dgSheetHtml(),'dg');
 };
 function dgChatSheetHtml(l){
   var g=dgState(), st=dgStyleOf(l.seller.style);
@@ -8734,22 +8825,22 @@ ACT.dgOpen=function(el){
   var st=dgStyleOf(l.seller.style);
   g.chat=[dgBubble('you', pick(st.greet), l.seller.name)];
   g.chatTitle=l.name;
-  openSheet(dgChatSheetHtml(l));
+  openSheet(dgChatSheetHtml(l),'dgchat:'+(l&&l.id||''));
 };
 ACT.dgOffer=function(el){
   var id=el.getAttribute('data-id'), pct=Number(el.getAttribute('data-pct'));
   var l=dgListing(id); if(!l) return toast('이미 판매된 매물입니다','info');
   var g=dgState();
   if(dgBlocked(l.seller.id)){
-    openSheet(dgChatSheetHtml(l)); return toast('차단된 판매자입니다 — '+dgBlockLeft(l.seller.id)+'일 뒤에 다시 시도하세요','bad');
+    openSheet(dgChatSheetHtml(l),'dgchat:'+(l&&l.id||'')); return toast('차단된 판매자입니다 — '+dgBlockLeft(l.seller.id)+'일 뒤에 다시 시도하세요','bad');
   }
-  if(g.accepted && g.accepted.id===id){ openSheet(dgChatSheetHtml(l)); return; }
+  if(g.accepted && g.accepted.id===id){ openSheet(dgChatSheetHtml(l),'dgchat:'+(l&&l.id||'')); return; }
   var st=dgStyleOf(l.seller.style);
   if(pct===0){
     g.chat.push(dgBubble('me','정가 구매할게요. 바로 결제할게요!'));
     g.chat.push(dgBubble('you', pick(['좋아요! 바로 드릴게요.','네, 감사합니다 😊 바로 거래해요!']), l.seller.name));
     g.accepted={id:id, price:l.price};
-    save(true); openSheet(dgChatSheetHtml(l)); return;
+    save(true); openSheet(dgChatSheetHtml(l),'dgchat:'+(l&&l.id||'')); return;
   }
   if(pct!==10&&pct!==25&&pct!==40) pct=10;
   g.chat.push(dgBubble('me', dgOfferText(pct)));
@@ -8775,7 +8866,7 @@ ACT.dgOffer=function(el){
     if(pct>=40) dgAddTemp(-0.5, '무리한 후려치기 ('+l.name+')');
     else if(pct===25) dgAddTemp(-0.1, '네고 거절 ('+l.name+')');
   }
-  save(true); openSheet(dgChatSheetHtml(l));
+  save(true); openSheet(dgChatSheetHtml(l),'dgchat:'+(l&&l.id||''));
 };
 ACT.dgBuy=function(el){
   var id=el.getAttribute('data-id'); var l=dgListing(id);
@@ -9243,6 +9334,7 @@ ACT.v15AttackSheet=function(el){
   if(t.kind==='friend') h+='<div class="note"><span class="ic">🤝</span><div>친구 화면에 <b>긴급 대응 모달</b>이 떠서 방어·역공·합의 중 선택합니다. 결과는 다음 동기화에 반영됩니다.</div></div>';
   else h+='<div class="note"><span class="ic">🏢</span><div>공작이 성공하면 상대 기업가치가 바로 내려가고 재계 순위에 반영됩니다.</div></div>';
   if(t.kind==='ai'&&typeof v191AttackSheetNote==='function') h+=v191AttackSheetNote(t.idx);
+  if(t.kind==='ai'&&typeof v192PolPressBlock==='function') h+=v192PolPressBlock(t.idx);
   var left=0;
   h+='<div class="note good" style="margin-top:6px"><span class="ic">♾️</span><div><b>공작 무제한</b> — 횟수·쿨다운 제한 없이 현금만 있으면 몇 번이든 연속 공작할 수 있습니다.</div></div>';
   V15_ATTACKS.forEach(function(a){
@@ -12156,7 +12248,7 @@ function openHrSheet(b){
   if(num(eco.staffWage)<=0){
     html+='<div class="note"><span class="ic">🧊</span><div>무인 운영 업종입니다 — 직원 없이 돌아갑니다.</div></div>';
     html+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:10px">닫기</button>';
-    openSheet(html); return;
+    openSheet(html, 'hr:'+bid); return;
   }
   var morale=clamp(Math.round(num(b.morale,60)),0,100), loy=Math.round(h.loyalty);
   html+='<div class="stats">'+
@@ -12248,7 +12340,7 @@ function openHrSheet(b){
   html+='<div class="btn-row" style="margin-top:10px">'+
     (b===S.famBiz?'<button class="btn sm" data-act="sheetFamBiz">← 사업장 관리</button>':'<button class="btn sm" data-act="sheetBiz" data-id="'+b.id+'">← 사업장 관리</button>')+
     '<button class="btn sm ghost" data-act="closeSheet">닫기</button></div>';
-  openSheet(html);
+  openSheet(html, 'hr:'+bid);
 }
 function hrTrainNowText(d,lv){
   if(!lv) return '없음';
@@ -13654,6 +13746,7 @@ function openCorpInvestSheet(i){
   var div=corpDividendOf(String(i));
   var h='<h3>🏢 '+esc(c.name)+' 지분</h3><p class="lead">'+esc(c.sector)+' · 대표 '+esc(c.owner)+' · 기업가치 '+short(cap)+'</p>';
   if(typeof v191CorpSheetBlock==='function') h+=v191CorpSheetBlock(i);
+  if(typeof v192PolPressBlock==='function') h+=v192PolPressBlock(i);
   if(ti>=3) h+='<button class="btn gold full" data-act="corpManageSheet" data-i="'+i+'" style="margin-bottom:8px">👑 내 계열사 관리 (배당 정책·경영 전략)</button>';
   h+='<div class="stats">'+
     '<div class="stat"><div class="k">내 지분 평가액</div><div class="v" style="font-size:12px">'+(amt>0?short(amt)+'<small>원</small>':'0원')+'</div></div>'+
@@ -13684,7 +13777,7 @@ function openCorpInvestSheet(i){
   h+='<button class="btn pri full" data-act="corpInvest" data-i="'+i+'" style="margin-top:10px">지분 매수</button>';
   if(amt>0) h+='<button class="btn danger full" data-act="corpSell" data-i="'+i+'" style="margin-top:6px">전량 매도 ('+wonShort(Math.round(amt*0.997))+')</button>';
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">닫기</button>';
-  openSheet(h);
+  openSheet(h, 'corpinv:'+i);
 }
 ACT.corpInvestSheet=function(el){
   var i=Number(el.getAttribute('data-i'));
@@ -13714,7 +13807,7 @@ ACT.corpSell=function(el){
   news(c.name+' 지분 매도 +'+short(back)+'원','info');
   if(ti>0) news('📉 '+c.name+' 지분 전량 매도 — '+CORP_TIERS[ti].name+' 지위 종료','warn');
   save(true); render();
-  closeSheet();
+  openCorpInvestSheet(i);   /* v1.9.2 — 시트 닫지 않고 지분 0% 상태로 갱신 */
 };
 
 /* ---------------- 기업 관계 카드 (컴팩트 행 · 40개 기업) ---------------- */
@@ -13859,7 +13952,7 @@ function corpMonthlySettle(){
 }
 function openCorpManageSheet(i){
   i=Number(i); var c=CORPS[i]; if(!c) return;
-  openSheet(corpManageSheetHtml(i));
+  openSheet(corpManageSheetHtml(i), 'corpmgmt:'+i);
 }
 ACT.corpManageSheet=function(el){ openCorpManageSheet(Number(el.getAttribute('data-i'))); };
 function corpManageSheetHtml(i){
@@ -15629,7 +15722,7 @@ ACT.v19NowSheet=function(){
   }
   if(!any) h+='<div class="empty">지금 진행 중인 항목이 없습니다.<br>사업·자녀 교육·투자 활동을 시작해 보세요.</div>';
   h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:8px">닫기</button>';
-  openSheet(h);
+  openSheet(h,'now');
 };
 
 
@@ -16201,6 +16294,7 @@ function v191StatusBox(idx){
   if(v191ActiveTruce(idx)) h+='<div class="mini">🤝 휴전 중 — D-'+Math.max(0,Math.round(r.truceUntil-S.day))+' · 공작을 강행하면 휴전이 파기됩니다</div>';
   if(v191ActiveAlliance(idx)) h+='<div class="mini">👑 제휴 중 — D-'+Math.max(0,Math.round(r.allianceUntil-S.day))+' · 배당 1.5배 · 매출 +8%</div>';
   if(v191IntelActive()&&Number(v191s().intel.from)===idx) h+='<div class="mini">🕵️ 기밀 제공처 — D-'+Math.max(0,Math.round(v191s().intel.until-S.day))+' (다른 기업 공작 성공률 +15%p · 효과 ×1.35)</div>';
+  if(typeof v192RegOf==='function'){ var _rg192=v192RegOf(idx); if(_rg192) h+='<div class="mini">📜 맞춤 규제 진행 중 — D-'+Math.max(0,Math.round(num(_rg192.until)-S.day))+' · 매달 -'+(num(_rg192.rate)*100).toFixed(1)+'%</div>'; }
   return h;
 }
 function v191CorpSheetBlock(idx){
@@ -16337,6 +16431,284 @@ function v191MonthlyTick(){
   }
   if(o.intel&&num(o.intel.until,0)<=S.day) o.intel=null;
   if(o.log.length>20) o.log=o.log.slice(0,20);
+}
+
+/* =========================================================================
+   v1.9.2 REAL — 🏛️ 의정 직권 압박 4종 (현직 국회의원·대통령)
+   🎤 국정감사 증인 소환 / 🔍 공정위·국세청 조사 요구 / 📜 맞춤 규제·입법 발의 / 🤝 비공개 회동 딜
+   → v1.9.1 적대도·공포도·복수(위축/철수)·협상·백기 투항 시스템과 직접 연동
+   ========================================================================= */
+function v192StateFix(o){
+  o=(o&&typeof o==='object')?o:{};
+  if(!o.press||typeof o.press!=='object'||typeof o.press.length==='number') o.press={};
+  if(!o.reg||typeof o.reg!=='object'||typeof o.reg.length==='number') o.reg={};
+  for(var k in o.press){
+    var pr=o.press[k];
+    if(!pr||typeof pr!=='object'){ delete o.press[k]; continue; }
+    for(var kk in pr){ if(!isFinite(Number(pr[kk]))) delete pr[kk]; else pr[kk]=num(pr[kk],0); }
+  }
+  for(var k2 in o.reg){
+    var rg=o.reg[k2];
+    if(!rg||typeof rg!=='object'){ delete o.reg[k2]; continue; }
+    rg.until=Math.max(0,num(rg.until,0));
+    rg.rate=clamp(num(rg.rate,0.005),0,0.05);
+    rg.day=num(rg.day,0);
+  }
+  return o;
+}
+function v192s(){ if(!S.v192) S.v192=v192StateFix(null); return S.v192; }
+function v192Rank(){ return (S&&S.pol&&S.pol.office)?polRankOf(S.pol.office):0; }
+function v192Unlocked(){ return v192Rank()>=3; }
+function v192IsPres(){ return !!(S&&S.pol&&S.pol.office==='pres'); }
+function v192CoolLeft(idx,kind){
+  var o=v192s(), p=o.press[String(idx)]||{}, d=v192PressDef(kind);
+  if(p[kind]===undefined||p[kind]===null) return 0;
+  var last=num(p[kind],-999);
+  return Math.max(0, Math.ceil(num(d&&d.cool,20) - (S.day-last)));
+}
+function v192RegOf(idx){
+  var rg=v192s().reg[String(idx)]||null;
+  if(rg&&num(rg.until,0)>S.day) return rg;
+  return null;
+}
+function v192RegTxt(idx){
+  var rg=v192RegOf(idx); if(!rg) return '';
+  return 'D-'+Math.max(0,Math.round(num(rg.until)-S.day))+' · 매달 -'+(num(rg.rate)*100).toFixed(1)+'%';
+}
+function v192PickTarget(){
+  var off=(S&&S.v191&&S.v191.offers&&S.v191.offers.length)?S.v191.offers[0]:null;
+  if(off&&CORPS[off.idx]) return Number(off.idx);
+  var best=0, bf=-1;
+  for(var i=0;i<CORPS.length;i++){ var r=v191Peek(i); var f=r?num(r.fear,0)+num(r.hostility,0):0; if(f>bf){ bf=f; best=i; } }
+  return best;
+}
+
+/* ---------------- 압박 실행 ---------------- */
+function v192Press(idx, kind){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return {why:'기업을 찾을 수 없습니다'};
+  var d=v192PressDef(kind); if(!d) return {why:'알 수 없는 압박입니다'};
+  if(!v192Unlocked()) return {why:'국회의원 당선 시 해금됩니다', locked:1};
+  var o=v192s(), p=o.press[String(idx)]||(o.press[String(idx)]={});
+  var cd=v192CoolLeft(idx,kind);
+  if(cd>0) return {why:'최근 압박 이력이 있습니다 — '+cd+'일 뒤 다시 가능합니다'};
+  var rec=v191Rec(idx), pres=v192IsPres(), lines=[], tone='good', ev=null;
+  var before=corpCapOf(idx);
+  var title=d.icon+' '+d.name+' — '+c.name;
+  var vst=v15s(); vst.hostile=vst.hostile||{};
+
+  if(kind==='summon'){
+    rec.fear=clamp(rec.fear+22,0,100); rec.hostility=clamp(rec.hostility+18,0,100);
+    rec.hitsByMe=rec.hitsByMe+1; rec.lastActionAt=S.day;
+    vst.hostile[String(idx)]=S.day+90;
+    v15SetAiMod(idx, 0.96);
+    var a1=corpCapOf(idx), hs1=v191HostStage(rec.hostility), fs1=v191FearStage(rec.fear);
+    S.pol.approval=clamp(num(S.pol.approval,50)+2,0,100); addRep(1);
+    lines.push('😱 공포 +22 → '+rec.fear+' ('+fs1.icon+' '+fs1.name+') · 🔥 적대 +18 → '+rec.hostility+' ('+hs1.icon+' '+hs1.name+')');
+    lines.push('📉 기업가치 -4% ('+short(before)+' → '+short(a1)+')');
+    lines.push('🗳️ 지지율 +2%p → '+Math.round(num(S.pol.approval,50))+'% · 인지도 +1');
+    if(chance(0.15)){
+      S.pol.approval=clamp(num(S.pol.approval,50)-3,0,100);
+      S.pol.scandal=clamp(num(S.pol.scandal,0)+0.5,0,5);
+      tone='warn';
+      lines.push('⚠️ 여론 역풍 — “정치 공세” 비판: 지지율 -3%p → '+Math.round(num(S.pol.approval,50))+'% · 스캔들 +0.5 (레벨 '+num(S.pol.scandal)+')');
+    }
+    ev=v191RollEvent(idx);
+  }
+  else if(kind==='probe'){
+    rec.fear=clamp(rec.fear+25,0,100); rec.hostility=clamp(rec.hostility+22,0,100);
+    rec.hitsByMe=rec.hitsByMe+1; rec.lastActionAt=S.day;
+    vst.hostile[String(idx)]=S.day+90;
+    var hit=chance(c.big?0.70:0.50);
+    v15SetAiMod(idx, hit?0.90:0.98);
+    var a2=corpCapOf(idx);
+    if(hit){
+      rec.fear=clamp(rec.fear+6,0,100);
+      var fine=Math.max(5000000, Math.round(num(c.cap)*0.0003/1000000)*1000000);
+      S.pol.approval=clamp(num(S.pol.approval,50)+1,0,100);
+      var hs2=v191HostStage(rec.hostility), fs2=v191FearStage(rec.fear);
+      lines.push('🔍 조사 적중 — 절세·갑질 정황 포착! 기업가치 -10% ('+short(before)+' → '+short(a2)+') · 추징금 '+short(fine)+'원 부과 · 공포 추가 +6');
+      lines.push('😱 공포 → '+rec.fear+' ('+fs2.icon+' '+fs2.name+') · 🔥 적대 → '+rec.hostility+' ('+hs2.icon+' '+hs2.name+') · 지지율 +1%p → '+Math.round(num(S.pol.approval,50))+'%');
+    } else {
+      S.pol.approval=clamp(num(S.pol.approval,50)-1,0,100);
+      var hs2b=v191HostStage(rec.hostility), fs2b=v191FearStage(rec.fear);
+      tone='info';
+      lines.push('🔍 조사 불발 — 혐의가 잡히지 않았습니다: 기업가치 -2% ('+short(before)+' → '+short(a2)+') · 지지율 -1%p → '+Math.round(num(S.pol.approval,50))+'% (정치 보복 논란)');
+      lines.push('😱 공포 → '+rec.fear+' ('+fs2b.icon+' '+fs2b.name+') · 🔥 적대 → '+rec.hostility+' ('+hs2b.icon+' '+hs2b.name+')');
+    }
+    ev=v191RollEvent(idx);
+  }
+  else if(kind==='bill'){
+    var bf=pres?36:30, bh=pres?26:25, bm=pres?0.93:0.96, br=pres?0.008:0.005;
+    rec.fear=clamp(rec.fear+bf,0,100); rec.hostility=clamp(rec.hostility+bh,0,100);
+    rec.hitsByMe=rec.hitsByMe+1; rec.lastActionAt=S.day;
+    vst.hostile[String(idx)]=S.day+90;
+    v15SetAiMod(idx, bm);
+    var a3=corpCapOf(idx);
+    var rg=o.reg[String(idx)]||{until:0,rate:0,day:S.day};
+    rg.until=Math.max(num(rg.until,0), S.day+120); rg.rate=Math.max(num(rg.rate,0), br); rg.day=S.day;
+    o.reg[String(idx)]=rg;
+    S.pol.bills=num(S.pol.bills)+1;
+    var hs3=v191HostStage(rec.hostility), fs3=v191FearStage(rec.fear);
+    lines.push('😱 공포 +'+bf+' → '+rec.fear+' ('+fs3.icon+' '+fs3.name+') · 🔥 적대 +'+bh+' → '+rec.hostility+' ('+hs3.icon+' '+hs3.name+')');
+    lines.push('📜 기업가치 -'+Math.round((1-bm)*100)+'% ('+short(before)+' → '+short(a3)+') · 120일간 매달 -'+(br*100).toFixed(1)+'% 추가 압박 (규제 D-120)');
+    lines.push('법안 발의 누적 '+num(S.pol.bills)+'건'+(pres?' · 🇰🇷 대통령 직권 시행으로 강화':''));
+    ev=v191RollEvent(idx);
+  }
+  else if(kind==='deal'){
+    var pOK=clamp(0.55+num(rec.fear)/400+(pres?0.10:0)+(num(S.spec.network,0)>=85?0.05:0),0.35,0.90);
+    var ok=chance(pOK);
+    if(ok){
+      var roll=Math.random(), gain=(roll<0.40)?'cash':((roll<0.75)?'stake':'truce'), gt='';
+      if(gain==='stake'){
+        var capNow=corpCapOf(idx), needAmt=Math.max(1000000, Math.round(capNow*0.02)), price=Math.round(needAmt*0.60);
+        if(num(S.cash)<price){ gain='cash'; }
+        else {
+          S.cash=num(S.cash)-price;
+          S.corps=S.corps||{};
+          var cur=S.corps[String(idx)]||{amt:0,name:c.name};
+          cur.amt=num(cur.amt)+needAmt; cur.name=c.name; S.corps[String(idx)]=cur;
+          if(typeof corpTierSync==='function') corpTierSync(true);
+          gt='📉 지분 2% ('+short(needAmt)+'원어치)를 40% 할인 '+short(price)+'원에 인수 — 지분율 '+corpStakePct(idx).toFixed(2)+'%';
+        }
+      }
+      if(gain==='cash'){
+        var amt=rint(10,50)*1000000;
+        S.cash=num(S.cash)+amt;
+        gt='💰 비공개 후원금 +'+short(amt)+'원 입금';
+      } else if(gain==='truce'){
+        rec.truceUntil=Math.max(num(rec.truceUntil,0), S.day+120);
+        rec.hostility=clamp(rec.hostility-25,0,100);
+        gt='🤝 120일 휴전 합의 — 적대 -25 → '+rec.hostility;
+      }
+      rec.fear=clamp(rec.fear+15,0,100);
+      rec.hostility=clamp(rec.hostility-15,0,100);
+      rec.truceUntil=Math.max(num(rec.truceUntil,0), S.day+90);
+      rec.lastActionAt=S.day;
+      vst.hostile[String(idx)]=S.day+90;
+      var hs4=v191HostStage(rec.hostility), fs4=v191FearStage(rec.fear);
+      lines.push(gt);
+      lines.push('😱 공포 +15 → '+rec.fear+' ('+fs4.icon+' '+fs4.name+') · 🔥 적대 -15 → '+rec.hostility+' ('+hs4.icon+' '+hs4.name+') · 90일 휴전');
+      lines.push('비공개 회동 성사 (성공 확률 '+Math.round(pOK*100)+'%) — 조용히 덮었습니다');
+      ev=v191RollEvent(idx);
+    } else {
+      S.pol.scandal=clamp(num(S.pol.scandal,0)+1,0,5);
+      S.pol.approval=clamp(num(S.pol.approval,50)-5,0,100);
+      rec.hostility=clamp(rec.hostility+15,0,100);
+      rec.fear=clamp(rec.fear-5,0,100);
+      rec.lastActionAt=S.day;
+      tone='bad';
+      var hs5=v191HostStage(rec.hostility), fs5=v191FearStage(rec.fear);
+      lines.push('🚨 회동 내용이 언론에 유출됐습니다 — 스캔들 레벨 +1 (현재 '+num(S.pol.scandal)+') · 지지율 -5%p → '+Math.round(num(S.pol.approval,50))+'%');
+      lines.push('🔥 적대 +15 → '+rec.hostility+' ('+hs5.icon+' '+hs5.name+') · 😱 공포 -5 → '+rec.fear+' ('+fs5.icon+' '+fs5.name+')');
+    }
+  }
+  else return {why:'알 수 없는 압박입니다'};
+
+  p[kind]=S.day;
+  if(ev&&ev.text){
+    lines.push(ev.text);
+    if(ev.kind==='negotiation'||ev.kind==='collapse') tone=(tone==='bad')?'info':'good';
+  }
+  v15Log('🏛️ 의정 직권 압박 · '+c.name+' '+d.name+' — 공포 '+rec.fear+' · 적대 '+rec.hostility, tone==='bad'?'bad':(tone==='warn'?'warn':'good'), d.icon);
+  save(true); render();
+  var hsR=v191HostStage(rec.hostility), fsR=v191FearStage(rec.fear);
+  return {ok:true, kind:kind, idx:idx, lines:lines, tone:tone, event:ev, title:title,
+    lead:c.name+' · 적대 '+rec.hostility+' ('+hsR.icon+' '+hsR.name+') · 공포 '+rec.fear+' ('+fsR.icon+' '+fsR.name+')'};
+}
+ACT.v192Target=function(el){
+  if(!el||el.value===undefined||el.value===null) return;
+  UI.v192Target=clamp(Math.floor(num(el.value,0)),0,CORPS.length-1);
+  render();
+};
+ACT.v192Press=function(el){
+  var idx=Number(el.getAttribute('data-i'));
+  var kind=el.getAttribute('data-kind');
+  var r=v192Press(idx,kind);
+  if(!r) return;
+  if(r.why) return toast(r.why,r.locked?'info':'bad');
+  var h='<h3>'+esc(r.title)+'</h3>';
+  h+='<p class="lead">'+esc(r.lead||'')+'</p>';
+  h+='<div class="note '+(r.tone==='good'?'good':(r.tone==='bad'?'bad':(r.tone==='warn'?'warn':'')))+'"><span class="ic">'+(r.tone==='bad'?'!':(r.tone==='warn'?'⚠️':'🏛️'))+'</span><div>'+esc(r.lines[0]||'')+'</div></div>';
+  if(r.lines.length>1){
+    h+='<div class="payslip">';
+    r.lines.slice(1).forEach(function(x){ h+='<div class="ps-row"><span>'+esc(x)+'</span></div>'; });
+    h+='</div>';
+  }
+  h+=v191StatusBox(r.idx);
+  h+='<button class="btn pri full" data-act="corpInvestSheet" data-i="'+r.idx+'" style="margin-top:10px">🏢 '+esc(CORPS[r.idx].name)+' 기업 상세</button>';
+  h+='<button class="btn ghost full" data-act="closeSheet" style="margin-top:6px">확인</button>';
+  openSheet(h);
+};
+
+/* ---------------- 압박 UI — 기업 상세 · 공작 시트 · 현직 집무실 ---------------- */
+function v192PressBtn(idx, kind){
+  var d=v192PressDef(kind); if(!d) return '';
+  var cd=v192CoolLeft(idx,kind);
+  return '<button class="issue-opt" data-act="v192Press" data-i="'+idx+'" data-kind="'+d.id+'"'+(cd>0?' aria-disabled="true"':'')+'>'+
+    '<span class="oi">'+d.icon+'</span><div style="min-width:0"><div class="ol">'+esc(d.name)+(cd>0?' <span class="tag">쿨다운 '+cd+'일</span>':' <span class="tag gold">직권 · 비용 0</span>')+'</div>'+
+    '<div class="on2">'+esc(cd>0?('최근 압박 이력 — '+cd+'일 뒤 다시 가능합니다'):d.desc)+'</div></div></button>';
+}
+function v192LockedBtn(d){
+  return '<button class="issue-opt" aria-disabled="true"><span class="oi">🔒</span><div style="min-width:0"><div class="ol">'+d.icon+' '+esc(d.name)+'</div><div class="on2">국회의원 당선 시 해금</div></div></button>';
+}
+function v192LockedBody(){
+  var h='<div class="note" style="margin-bottom:4px"><span class="ic">🔒</span><div>현직 <b>국회의원 이상</b>(국회의원·대통령)이 되면 재계 40개 기업 누구든 지목해 <b>국정감사 증인 소환 · 공정위·국세청 조사 요구 · 맞춤 규제·입법 발의 · 비공개 회동 딜</b>로 직접 압박할 수 있습니다. 압박은 적대도·공포도를 올려 <b>협상·백기 투항</b>으로 이어집니다.</div></div>';
+  V192_POL_PRESS.forEach(function(d){ h+=v192LockedBtn(d); });
+  return h;
+}
+/* 기업 상세 시트 · 공작 시트에 넣는 블록 */
+function v192PolPressBlock(idx){
+  idx=Number(idx); var c=CORPS[idx]; if(!c) return '';
+  if(!v192Unlocked()){
+    return '<details class="acc plain" style="margin-top:8px"><summary><span class="acc-t">🏛️ 의정 직권 압박</span><span class="sub">🔒 국회의원 당선 시 해금</span></summary><div class="acc-b">'+v192LockedBody()+'</div></details>';
+  }
+  var rec=v191Rec(idx);
+  var h='<div class="inv-h" style="margin-top:10px">🏛️ 의정 직권 압박 <span>'+(v192IsPres()?'🇰🇷 대통령 직권':'🏵️ 국회의원 직권')+' · 비용 0</span></div>';
+  h+='<div class="mini" style="margin-bottom:4px">'+esc(c.name)+' — 🔥 적대 '+rec.hostility+' ('+v191HostStage(rec.hostility).icon+' '+v191HostStage(rec.hostility).name+') · 😱 공포 '+rec.fear+' ('+v191FearStage(rec.fear).icon+' '+v191FearStage(rec.fear).name+')'+(v192RegOf(idx)?' · 📜 규제 '+esc(v192RegTxt(idx)):'')+'</div>';
+  V192_POL_PRESS.forEach(function(d){ h+=v192PressBtn(idx, d.id); });
+  return h;
+}
+/* 현직 집무실(정치 페이지)에 넣는 블록 — 재계 40개 기업 중 지목 */
+function v192PolOfficeBlock(){
+  if(!v192Unlocked()){
+    return '<details class="acc plain" style="margin-top:10px"><summary><span class="acc-t">🏛️ 의정 직권 압박</span><span class="sub">🔒 국회의원 당선 시 해금</span></summary><div class="acc-b">'+v192LockedBody()+'</div></details>';
+  }
+  var sel=Number(UI.v192Target);
+  if(!(sel>=0&&sel<CORPS.length)) sel=v192PickTarget();
+  var c=CORPS[sel], rec=v191Rec(sel);
+  var opts='';
+  for(var i=0;i<CORPS.length;i++){
+    var cc=CORPS[i], r=v191Peek(i), f=r?num(r.fear,0):0;
+    opts+='<option value="'+i+'"'+(i===sel?' selected':'')+'>'+esc(cc.name)+' · '+esc(cc.sector)+' · '+(cc.big?'대기업':'중소')+(f>=25?' · 😱 공포 '+f:'')+'</option>';
+  }
+  var h='<div class="inv-h" style="margin-top:10px">🏛️ 의정 직권 압박 <span>'+(v192IsPres()?'🇰🇷 대통령 직권':'🏵️ 국회의원 직권')+' · 재계 '+CORPS.length+'개 기업 지목</span></div>';
+  h+='<div class="field"><label>압박 대상</label><select id="v192Target" data-change="v192Target">'+opts+'</select></div>';
+  h+='<div class="mini" style="margin-bottom:4px">'+esc(c.name)+' (대표 '+esc(c.owner)+') — 🔥 적대 '+rec.hostility+' ('+v191HostStage(rec.hostility).icon+' '+v191HostStage(rec.hostility).name+') · 😱 공포 '+rec.fear+' ('+v191FearStage(rec.fear).icon+' '+v191FearStage(rec.fear).name+')'+(v192RegOf(sel)?' · 📜 규제 '+esc(v192RegTxt(sel)):'')+'</div>';
+  V192_POL_PRESS.forEach(function(d){ h+=v192PressBtn(sel, d.id); });
+  h+='<div class="mini" style="margin-top:4px">압박은 비용이 들지 않는 대신 유형별 쿨다운이 있고, 반복하면 상대가 복수·협상·백기 투항으로 반응합니다.</div>';
+  return h;
+}
+
+/* ---------------- 월간 정산 — 맞춤 규제 지속 압박 · 쿨다운 정리 ---------------- */
+function v192MonthlyTick(){
+  if(!S||!S.v192) return;
+  var o=v192s();
+  for(var k in o.reg){
+    var rg=o.reg[k]; if(!rg) continue;
+    var idx=Number(k), c=CORPS[idx];
+    if(!c){ delete o.reg[k]; continue; }
+    if(num(rg.until,0)<=S.day){
+      v15Log('📜 '+c.name+' 맞춤 규제 종료 — 120일 압박이 끝났습니다','info','📜');
+      delete o.reg[k]; continue;
+    }
+    v15SetAiMod(idx, 1-num(rg.rate,0.005));
+  }
+  for(var k2 in o.press){
+    var p=o.press[k2]; if(!p||typeof p!=='object'){ delete o.press[k2]; continue; }
+    var any=false;
+    for(var kd in p){ if(S.day-num(p[kd],0)>90) delete p[kd]; else any=true; }
+    if(!any) delete o.press[k2];
+  }
 }
 
 /* =========================================================================
